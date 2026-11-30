@@ -697,7 +697,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     const aboutBuildDate = container.querySelector('#about-build-date');
     if (api && api.GetVersion && aboutVersion) {
         api.GetVersion().then((v) => {
-            aboutVersion.textContent = `${versionLabel(v.version)}${v.commit ? ' (' + v.commit.slice(0, 7) + ')' : ''}`;
+            const label = versionLabel(v.version);
+            const commitSuffix = label.includes(v.commit.slice(0, 7))
+                ? ''
+                : (v.commit ? ' (' + v.commit.slice(0, 7) + ')' : '');
+            aboutVersion.textContent = `${label}${commitSuffix}`;
             installedBuildDate = v.buildDate || '';
             if (aboutBuildDate) {
                 aboutBuildDate.textContent = v.buildDate ? `build ${formatBuildUTC(v.buildDate)}` : '';

@@ -6,6 +6,10 @@ import { versionLabel } from '../src/utils/version-label.mjs';
 assert.equal(versionLabel('0.1.0'), 'v0.1.0');
 assert.equal(versionLabel('v0.1.0'), 'v0.1.0');
 assert.equal(versionLabel('nightly 2026-11-27T15:34Z'), 'nightly 2026-11-27T15:34Z');
+assert.equal(versionLabel('v0.1.0'), 'v0.1.0');
+// CI stamps nightly builds with a placeholder 0.0.0 core that means nothing
+// to a user; show the channel and sha instead.
+assert.equal(versionLabel('0.0.0-nightly.9c59aee'), 'nightly 9c59aee');
 assert.equal(versionLabel('dev'), 'dev');
 assert.equal(versionLabel(''), '');
 console.log('PASS versionLabel');

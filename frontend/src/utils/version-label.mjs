@@ -8,6 +8,8 @@
  */
 export function versionLabel(value) {
     if (!value) return '';
+    const nightly = /^0\.0\.0-nightly\.([a-z0-9]+)$/i.exec(value);
+    if (nightly) return `nightly ${nightly[1]}`;
     if (/^v\d/.test(value) || !/^\d/.test(value)) return value;
     return `v${value}`;
 }
