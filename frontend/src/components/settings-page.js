@@ -258,6 +258,7 @@ export function renderSettingsPage(container, handlers = {}) {
                     <div class="settings-toggle-text">
                         <span class="settings-toggle-title">Wassap Desktop <span id="update-current-version"></span></span>
                         <span class="settings-toggle-desc" id="update-last-checked">Not checked yet</span>
+                        <span class="settings-toggle-desc" id="update-build-date" hidden></span>
                         <span class="update-status-text" id="update-status-text"></span>
                         <div class="update-compare" id="update-compare" hidden>
                             <div class="update-compare-row"><span class="update-compare-label">Installed</span><span id="update-compare-installed"></span></div>
@@ -695,6 +696,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     const aboutVersion = container.querySelector('#about-version');
     const aboutBuildDate = container.querySelector('#about-build-date');
+    const statusBuildDate = container.querySelector('#update-build-date');
     if (api && api.GetVersion && aboutVersion) {
         api.GetVersion().then((v) => {
             const label = versionLabel(v.version);
@@ -705,6 +707,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
             installedBuildDate = v.buildDate || '';
             if (aboutBuildDate) {
                 aboutBuildDate.textContent = v.buildDate ? `build ${formatBuildUTC(v.buildDate)}` : '';
+            }
+            if (statusBuildDate) {
+                statusBuildDate.hidden = !v.buildDate;
+                statusBuildDate.textContent = v.buildDate ? `Built: ${formatBuildUTC(v.buildDate)}` : '';
             }
             if (container.__updateStatus) {
                 renderUpdateStatus(container, container.__updateStatus);
