@@ -50,12 +50,12 @@ func TestTrimProcessWorkingSet(t *testing.T) {
 		t.Fatalf("TrimProcessWorkingSet(selfPID) failed: %v", err)
 	}
 
-	count, err := TrimUserDataWorkingSet("")
+	result, err := TrimUserDataWorkingSet("")
 	if err != nil {
 		t.Fatalf("TrimUserDataWorkingSet(\"\") returned error: %v", err)
 	}
-	if count != 0 {
-		t.Fatalf("expected 0 trimmed processes for empty dir, got %d", count)
+	if result.Processes != 0 {
+		t.Fatalf("expected 0 trimmed processes for empty dir, got %d", result.Processes)
 	}
 
 	load, err := SystemMemoryLoad()
@@ -67,5 +67,3 @@ func TestTrimProcessWorkingSet(t *testing.T) {
 	}
 	t.Logf("system memory load: %d%%", load)
 }
-
-

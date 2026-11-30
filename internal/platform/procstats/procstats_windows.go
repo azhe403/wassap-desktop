@@ -41,6 +41,7 @@ var (
 const (
 	processBasicInformationClass = 0
 	processQueryLimited          = 0x1000 // PROCESS_QUERY_LIMITED_INFORMATION
+	processQueryInformation      = 0x0400 // PROCESS_QUERY_INFORMATION
 	processVMRead                = 0x0010 // PROCESS_VM_READ
 
 	// x64/arm64 PEB layout: PEB.ProcessParameters, then
@@ -222,10 +223,7 @@ func readWorkingSet(h windows.Handle) uint64 {
 
 // TrimProcessWorkingSet empties as many pages as possible from the process working set.
 func TrimProcessWorkingSet(pid uint32) error {
-	const (
-		processSetQuota          = 0x0100
-		processQueryInformation  = 0x0400
-	)
+	const processSetQuota = 0x0100
 	h, err := windows.OpenProcess(processSetQuota|processQueryInformation, false, pid)
 	if err != nil {
 		return err
@@ -238,30 +236,57 @@ func TrimProcessWorkingSet(pid uint32) error {
 	return nil
 }
 
+// readWorkingSetByPID samples a process's current working set after a trim.
+func readWorkingSetByPID(pid uint32) (uint64, bool) {
+	h, err := windows.OpenProcess(processQueryInformation, false, pid)
+	if err != nil {
+		return 0, false
+	}
+	defer windows.CloseHandle(h)
+	return readWorkingSet(h), true
+}
+
+// TrimResult is the measured effect of one trim sweep over a user data folder.
+type TrimResult struct {
+	Processes   int
+	BeforeBytes uint64
+	AfterBytes  uint64
+}
+
 // TrimUserDataWorkingSet finds all webview processes attributed to the given user data directory
-// and trims their working sets. Returns the number of processes trimmed.
-func TrimUserDataWorkingSet(userDataDir string) (int, error) {
+// and trims their working sets. The before/after sample lets callers report the
+// actual saving instead of only the threshold that triggered it.
+func TrimUserDataWorkingSet(userDataDir string) (TrimResult, error) {
+	var result TrimResult
 	if userDataDir == "" {
-		return 0, nil
+		return result, nil
 	}
 	normTarget := strings.ToLower(filepath.Clean(userDataDir))
 	snap, err := Snapshot()
 	if err != nil {
-		return 0, err
+		return result, err
 	}
-	count := 0
 	for _, p := range snap {
 		if p.Name != "msedgewebview2.exe" {
 			continue
 		}
 		cmd := strings.ToLower(filepath.Clean(p.CommandLine))
-		if strings.Contains(cmd, normTarget) {
-			if err := TrimProcessWorkingSet(p.PID); err == nil {
-				count++
-			}
+		if !strings.Contains(cmd, normTarget) {
+			continue
+		}
+		result.BeforeBytes += p.WorkingSetBytes
+		if err := TrimProcessWorkingSet(p.PID); err != nil {
+			result.AfterBytes += p.WorkingSetBytes
+			continue
+		}
+		result.Processes++
+		if after, ok := readWorkingSetByPID(p.PID); ok {
+			result.AfterBytes += after
+		} else {
+			result.AfterBytes += p.WorkingSetBytes
 		}
 	}
-	return count, nil
+	return result, nil
 }
 
 // SystemMemoryLoad returns the current percentage of physical memory in use (0-100).
@@ -274,5 +299,3 @@ func SystemMemoryLoad() (uint32, error) {
 	}
 	return ms.memoryLoad, nil
 }
-
-

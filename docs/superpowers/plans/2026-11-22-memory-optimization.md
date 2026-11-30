@@ -74,13 +74,15 @@ git commit -m "perf(webview2): pass low-memory flags to chromium sessions"
 **Interfaces:**
 - Produces:
   - `TrimProcessWorkingSet(pid uint32) error`
-  - `TrimUserDataWorkingSet(userDataDir string) (int, error)`
+  - `TrimUserDataWorkingSet(userDataDir string) (TrimResult, error)`
+
+  `TrimResult{Processes int, BeforeBytes uint64, AfterBytes uint64}` (both build-tag files) reports the measured effect of one sweep. 2026-11-30 sync: the earlier `(int, error)` contract returned only a process count; callers now use `Processes`, `BeforeBytes` and `AfterBytes` to log actual MB saved. This is a mechanical contract update, not a change to the plan's goals.
 
 - [ ] **Step 1: Write test for `TrimProcessWorkingSet` and `TrimUserDataWorkingSet`**
 
 In `procstats_windows_test.go`:
 - Test trimming self process `TrimProcessWorkingSet(uint32(os.Getpid()))` succeeds.
-- Test `TrimUserDataWorkingSet("")` safely returns 0 without error.
+- Test `TrimUserDataWorkingSet("")` safely returns `TrimResult{}` with zero processes and no error.
 
 - [ ] **Step 2: Run test to see it fail (symbols not defined)**
 
@@ -92,11 +94,11 @@ Expected: compile error / undefined symbols.
 In `procstats_windows.go`:
 - Bind `procEmptyWorkingSet = psapi.NewProc("EmptyWorkingSet")`.
 - Implement `TrimProcessWorkingSet(pid uint32) error`.
-- Implement `TrimUserDataWorkingSet(userDataDir string) (int, error)` using `Snapshot()` to match processes containing `userDataDir` in their command line.
+- Implement `TrimUserDataWorkingSet(userDataDir string) (TrimResult, error)` using `Snapshot()` to match processes containing `userDataDir` in their command line. Accumulate `BeforeBytes` from the snapshot, trim each match, then sample the post-trim working set via `readWorkingSetByPID` for `AfterBytes` (fall back to the sampled value when re-open fails).
 
 In `procstats_other.go`:
 - Implement stub `TrimProcessWorkingSet(pid uint32) error { return nil }`.
-- Implement stub `TrimUserDataWorkingSet(userDataDir string) (int, error) { return 0, nil }`.
+- Implement stub `TrimUserDataWorkingSet(userDataDir string) (TrimResult, error) { return TrimResult{}, nil }`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -132,8 +134,11 @@ In `host.go`:
 if s.path != "" {
     go func(dir string) {
         time.Sleep(500 * time.Millisecond)
-        if count, err := procstats.TrimUserDataWorkingSet(dir); err == nil && count > 0 {
-            log.Printf("webview2: trimmed working set for %s (%d processes)", s.profile, count)
+        if result, err := procstats.TrimUserDataWorkingSet(dir); err == nil && result.Processes > 0 {
+            log.Printf("webview2: trimmed working set for %s (%d processes, %.1f MB -> %.1f MB)",
+                s.profile, result.Processes,
+                float64(result.BeforeBytes)/(1024*1024),
+                float64(result.AfterBytes)/(1024*1024))
         }
     }(s.path)
 }

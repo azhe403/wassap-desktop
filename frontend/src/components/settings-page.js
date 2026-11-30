@@ -917,7 +917,7 @@ export function renderUpdateStatus(container, s) {
                 installed.textContent = `${versionLabel(s.currentVersion || 'dev')} · ${formatBuildUTC(installedBuildDate)}`;
             }
             if (available) {
-                available.textContent = `${s.latestVersion} · ${formatBuildUTC(s.latestBuildDate)}`;
+                available.textContent = `${versionLabel(s.latestVersion)} · ${formatBuildUTC(s.latestBuildDate)}`;
             }
         }
     }

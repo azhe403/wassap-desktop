@@ -789,12 +789,12 @@ func (a *App) smartRAMSaverLoop(ctx context.Context) {
 			if err != nil || load < 70 {
 				continue
 			}
-			a.trimBackgroundSessions()
+			a.trimBackgroundSessions(load)
 		}
 	}
 }
 
-func (a *App) trimBackgroundSessions() {
+func (a *App) trimBackgroundSessions(load uint32) {
 	a.mu.Lock()
 	active := a.activeAccount
 	a.mu.Unlock()
@@ -817,9 +817,16 @@ func (a *App) trimBackgroundSessions() {
 			continue
 		}
 		userDataDir := layout.UserDataDir(id)
-		if count, err := procstats.TrimUserDataWorkingSet(userDataDir); err == nil && count > 0 {
-			log.Printf("smart-ram-saver: trimmed %d processes for background account %s (system RAM load >= 70%%)", count, acc.ID)
+		result, err := procstats.TrimUserDataWorkingSet(userDataDir)
+		if err != nil || result.Processes == 0 {
+			continue
 		}
+		freed := int64(result.BeforeBytes) - int64(result.AfterBytes)
+		log.Printf("smart-ram-saver: system RAM %d%% -> background account %s: trimmed %d processes, %.1f MB -> %.1f MB (%.1f MB freed)",
+			load, acc.ID, result.Processes,
+			float64(result.BeforeBytes)/(1024*1024),
+			float64(result.AfterBytes)/(1024*1024),
+			float64(freed)/(1024*1024))
 	}
 }
 

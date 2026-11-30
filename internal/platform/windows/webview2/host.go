@@ -613,8 +613,11 @@ func (s *Session) Hide() error {
 		if s.path != "" {
 			go func(dir string, profile browser.ProfileID) {
 				time.Sleep(500 * time.Millisecond)
-				if count, err := procstats.TrimUserDataWorkingSet(dir); err == nil && count > 0 {
-					log.Printf("webview2: trimmed working set for %s (%d processes)", profile, count)
+				if result, err := procstats.TrimUserDataWorkingSet(dir); err == nil && result.Processes > 0 {
+					log.Printf("webview2: trimmed working set for %s (%d processes, %.1f MB -> %.1f MB)",
+						profile, result.Processes,
+						float64(result.BeforeBytes)/(1024*1024),
+						float64(result.AfterBytes)/(1024*1024))
 				}
 			}(s.path, s.profile)
 		}
