@@ -6,6 +6,8 @@
  * @param {HTMLElement} container
  * @param {Object} handlers - { onCloseToTrayChange, onPrivacyBlurChange, privacyBlur }
  */
+import { versionLabel } from '../utils/version-label.mjs';
+
 let settingsActivePanel = 'general';
 let installedBuildDate = ''; // cached from GetVersion() so the comparison can fill in either order
 
@@ -695,7 +697,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     const aboutBuildDate = container.querySelector('#about-build-date');
     if (api && api.GetVersion && aboutVersion) {
         api.GetVersion().then((v) => {
-            aboutVersion.textContent = `v${v.version}${v.commit ? ' (' + v.commit.slice(0, 7) + ')' : ''}`;
+            aboutVersion.textContent = `${versionLabel(v.version)}${v.commit ? ' (' + v.commit.slice(0, 7) + ')' : ''}`;
             installedBuildDate = v.buildDate || '';
             if (aboutBuildDate) {
                 aboutBuildDate.textContent = v.buildDate ? `build ${formatBuildUTC(v.buildDate)}` : '';
@@ -841,7 +843,7 @@ export function renderUpdateStatus(container, s) {
     if (!textEl) return;
 
     if (current) {
-        current.textContent = s.currentVersion ? `v${s.currentVersion}` : '';
+        current.textContent = s.currentVersion ? versionLabel(s.currentVersion) : '';
     }
     if (lastChecked) {
         lastChecked.textContent = s.checkedAt
@@ -864,17 +866,17 @@ export function renderUpdateStatus(container, s) {
             break;
         case 'available':
             text = s.dismissed
-                ? `v${latest} is available. (notice dismissed)`
-                : `v${latest} is available.`;
+                ? `${versionLabel(latest)} is available. (notice dismissed)`
+                : `${versionLabel(latest)} is available.`;
             action = 'download';
-            actionLabel = `Update to v${latest}`;
+            actionLabel = `Update to ${versionLabel(latest)}`;
             showDismiss = !s.dismissed;
             break;
         case 'downloading':
             text = pct !== null ? `Downloading… ${pct}%` : 'Downloading…';
             break;
         case 'downloaded':
-            text = `v${latest} downloaded. Restart to apply.`;
+            text = `${versionLabel(latest)} downloaded. Restart to apply.`;
             action = 'restart';
             actionLabel = 'Restart to update';
             break;
@@ -902,7 +904,7 @@ export function renderUpdateStatus(container, s) {
             const installed = container.querySelector('#update-compare-installed');
             const available = container.querySelector('#update-compare-available');
             if (installed) {
-                installed.textContent = `v${s.currentVersion || 'dev'} · ${formatBuildUTC(installedBuildDate)}`;
+                installed.textContent = `${versionLabel(s.currentVersion || 'dev')} · ${formatBuildUTC(installedBuildDate)}`;
             }
             if (available) {
                 available.textContent = `${s.latestVersion} · ${formatBuildUTC(s.latestBuildDate)}`;
