@@ -55,26 +55,31 @@ func (a *App) reconcileScheduleLocked(now time.Time, cfg config.PrivacyBlurConfi
 	}
 	want := scheduleActiveNow(now, sched.On, sched.Off, sched.Days)
 	if !a.schedInitialized || want != a.schedLastApplied {
-		a.schedInitialized = true
-		a.schedLastApplied = want
-		a.applySchedule(want)
+		// Only record the transition after the write succeeds. A failed merge
+		// must leave lastApplied untouched so the next tick retries.
+		if a.applySchedule(want) {
+			a.schedInitialized = true
+			a.schedLastApplied = want
+		}
 	}
 }
 
 // applySchedule persists enabled=want and broadcasts. It deliberately uses
 // MergePrivacyBlurSettings + broadcastPrivacyBlur directly rather than
 // SetPrivacyBlurSettings, so it never re-enters scheduleReconcileNow. If the
-// stored value already matches, nothing is written or broadcast.
-func (a *App) applySchedule(want bool) {
+// stored value already matches, nothing is written or broadcast. It reports
+// whether the state is now in effect (already matching counts as success).
+func (a *App) applySchedule(want bool) bool {
 	if a.effectivePrivacyBlur().Enabled == want {
-		return
+		return true
 	}
 	if _, err := a.configStore.MergePrivacyBlurSettings(map[string]any{"enabled": want}); err != nil {
 		log.Printf("privacyblur schedule: merge failed: %v", err)
-		return
+		return false
 	}
 	a.broadcastPrivacyBlur()
 	log.Printf("privacyblur schedule: enabled=%v at %s", want, time.Now().Format(time.RFC3339))
+	return true
 }
 
 type hhmm struct {
@@ -127,7 +132,11 @@ func scheduleActiveNow(now time.Time, on, off string, days []int) bool {
 		onDay := time.Date(day.Year(), day.Month(), day.Day(), onClock.hh, onClock.mm, 0, 0, loc)
 		offDay := time.Date(day.Year(), day.Month(), day.Day(), offClock.hh, offClock.mm, 0, 0, loc)
 		if !offDay.After(onDay) {
-			offDay = offDay.Add(24 * time.Hour)
+			// Overnight window: end at the OFF clock on the NEXT local day.
+			// Adding a fixed 24h would drift by an hour across a DST change;
+			// AddDate + time.Date keeps the local wall-clock boundary intact.
+			next := day.AddDate(0, 0, 1)
+			offDay = time.Date(next.Year(), next.Month(), next.Day(), offClock.hh, offClock.mm, 0, 0, loc)
 		}
 		if !now.Before(onDay) && now.Before(offDay) {
 			return true

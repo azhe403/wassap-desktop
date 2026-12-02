@@ -4,7 +4,7 @@
 
 **Goal:** Add an automatic daily/weekly/per-day-on/off schedule for the WhatsApp Privacy Blur engine so every WebView2 session blurs sensitive WhatsApp content (hover-to-reveal, `Alt+/` toggle) at the user-defined ON/OFF times and weekday presets, persisting settings in `config.json` and broadcasting live updates across all sessions.
 
-**Architecture:** A small Go scheduler (`internal/app/privacy_blur_schedule.go`) runs as a background goroutine (30 s ticker + immediate startup reconcile). It reads `config.json` via the existing `JSONStore`, evaluates `scheduleActiveNow(on, off, days)` using `time.Local`, compares against `lastApplied`, and applies the result through the existing `SetPrivacyBlurSettings` + `broadcastPrivacyBlur()` path. The frontend gets a new "Automatic schedule" block in the Privacy Blur panel.
+**Architecture:** A small Go scheduler (`internal/app/privacy_blur_schedule.go`) runs as a background goroutine (30 s ticker + immediate startup reconcile). It reads `config.json` via the existing `JSONStore`, evaluates `scheduleActiveNow(on, off, days)` using `time.Local`, compares against `lastApplied`, and applies the result through the existing `SetPrivacyBlurSettings` + `broadcastPrivacyBlur()` path. The frontend gets a standalone "Automatic schedule" Settings panel (2026-12-02 decision), not a block in the Privacy Blur panel.
 
 **Tech Stack:** Go 1.24+ (matches repo), Chromium.WebView2 host, existing `SetPrivacyBlurSettings`, `broadcastPrivacyBlur()`, `handlePrivacyBlurWrite`, `configStore`.
 
@@ -17,11 +17,11 @@
 - Vendored files check out with CRLF — keep re-copies as-is; no `.gitattributes` needed.
 - Upstream `selectors/*.js` and `content.js` must be copied **verbatim** from the vendor; only adapt via `assets/adapter.js`.
 - The scheduler only writes the `enabled` boolean; manual toggles (sidebar shield, `Alt+/`, master row) deliberately do **not** call `scheduleReconcileNow` — they flip `enabled` in store and broadcast. The scheduler re-applies `want` at its next tick and resets `initialized` when it sees schedule changes.
-- Existing `.settings-group-disabled` CSS dims sub-rows when master is OFF; the schedule block keeps its pointer events (it is what turns the master back on). Add a `.privacy-schedule-block` override.
+- The schedule lives in its own Settings panel, outside `#settings-privacy-blur-group`, so `.settings-group-disabled` never dims it. No `.privacy-schedule-block` override is needed; the controls stay editable while the master switch is OFF because they can turn it back on.
 - Memory: background RAM trimming loop (12 h) and smart-RAM saver (30 s) already exist; do not interfere.
 - Default (inactive) schedule: weekdays 09:00–17:00, `Days: [1..5]` (Mon–Fri). `On == Off` → single 24-hour window.
 - Timezone: machine local clock only (`time.Local`); DST handled naturally.
-- On restart: evaluate immediately; if inside window apply `want` unconditionally; otherwise leave persisted `enabled` untouched (see Review Focus item 3).
+- On restart: evaluate immediately and apply `want` unconditionally — whether the current time is inside or outside a window. This is the rule described in spec §5.2 ("startup rule: apply `want`") and Review Focus item 3; `TestRestartRespectsSchedule` pins it. A manual ON at 08:00 is therefore intentionally forced OFF at 08:30 when the schedule says OFF.
 
 ## Review Focus
 
@@ -185,13 +185,15 @@ Update `SetPrivacyBlurSettings` body to invoke `a.scheduleReconcileNow()` right 
 
 ---
 
-## Task N: Frontend — add schedule UI block to Settings → Privacy Blur panel
+## Task 9: Frontend — standalone "Automatic schedule" Settings panel
 
 **Files:**
 - Modify: `frontend/src/components/settings-page.js`
 - Modify: `frontend/src/app.css`
 
-### Task 9: Insert schedule block under master row
+### Task 9.1: Standalone nav item + panel (2026-12-02 decision)
+
+Add a separate `settings-nav-item` (`data-panel="privacy-schedule"`) and a `<section data-panel="privacy-schedule">` holding a `settings-group` block `id="settings-privacy-schedule"`. Do NOT nest it inside `#settings-privacy-blur-group`. Layout:
 
 ```html
 Automatic schedule                         [toggle: schedule.enabled]
@@ -202,13 +204,9 @@ Sun Mon Tue Wed Thu Fri Sat                   (day chips, visible for Custom onl
 Manual changes stay until the next scheduled time.
 ```
 
-Place id=`settings-privacy-schedule`, class `.privacy-schedule-block`.
+### Task 9.2: No CSS override needed
 
-### Task 10: CSS override for schedule block
-
-```css
-.privacy-schedule-block { ... pointer events preserved ... }
-```
+Because the panel is outside `#settings-privacy-blur-group`, `.settings-group-disabled` never applies; no `.privacy-schedule-block` override is required.
 
 ---
 

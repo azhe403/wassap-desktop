@@ -41,7 +41,7 @@ floating shield button, shortcuts UI and sidebar minimizer are deliberately not 
 | `assets/SYNC.md` (ours) | Pin, license, re-sync notes. | Update version/commit on every sync. |
 | `privacyblur.go` | Embeds assets; `PreludeScript(json)` and `ApplyScript(json)`; `manifestOrder`. | If upstream adds/renames a selector file, update `manifestOrder` and the test's file list. |
 | `privacyblur_test.go` | Sentinel/order/guard tests over the embedded files. | Extend when the vendored file set changes. |
-| `internal/config/config.go` | `PrivacyBlurConfig` with all 16 settings keys, clamping and atomic merge. | New upstream toggle → new key here + Settings row. |
+| `internal/config/config.go` | `PrivacyBlurConfig` with all 17 settings keys (including the `schedule` section), clamping and atomic merge. | New upstream toggle → new key here + Settings row. |
 | `internal/platform/windows/webview2/win32_windows.go` | Evaluates the prelude on `NavigationCompleted`; broadcasts live updates via `EvalAll`. | Injection lifecycle; see §5. |
 | `app.go` | Wails bindings, `privacy-blur:changed` event, in-page write path. | Nothing upstream-specific here. |
 | `frontend/src/components/settings-page.js`, `app.css`, `components/sidebar.js` | Native Settings panel, shield button, state sync. | New upstream toggle → new row. |

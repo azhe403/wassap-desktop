@@ -22,6 +22,7 @@ function formatBuildUTC(iso) {
 }
 
 export function renderSettingsPage(container, handlers = {}) {
+    schedCustomPreset = false; // fresh page render: derive preset from stored days, don't leak prior selection
     container.innerHTML = `
         <div class="settings-page-view" role="region" aria-label="Settings">
             <div class="settings-page-header">

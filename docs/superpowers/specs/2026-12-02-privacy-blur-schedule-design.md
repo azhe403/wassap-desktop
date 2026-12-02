@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-02
 **Status:** Draft, awaiting user approval.
-**Scope:** `internal/config` (new schedule section + normalization), `internal/app` (scheduler loop + reconcile), `frontend/src/components/settings-page.js` + `app.css` (schedule controls in the Privacy Blur panel), tests in config/app, user-facing docs (`docs/privacy-blur-engine.md`).
+**Scope:** `internal/config` (new schedule section + normalization), `internal/app` (scheduler loop + reconcile), `frontend/src/components/settings-page.js` + `app.css` (schedule controls in a standalone "Automatic schedule" Settings panel), tests in config/app, user-facing docs (`docs/privacy-blur-engine.md`).
 
 ## 1. Intent & Why
 
@@ -14,7 +14,7 @@ The feature serves the existing privacy use case (screen visible to others in an
 
 **Goals**
 
-- A schedule section inside Settings → Privacy Blur: master "Automatic schedule" toggle, preset **Weekday / Weekend / Custom**, ON and OFF time inputs, and 7 day chips for Custom.
+- A standalone "Automatic schedule" section in Settings (its own nav item): master "Automatic schedule" toggle, preset **Weekday / Weekend / Custom**, ON and OFF time inputs, and 7 day chips for Custom.
 - At each ON boundary the app turns `enabled` on; at each OFF boundary it turns it off — across all open sessions, with the sidebar shield and Settings rows staying in sync through the existing `privacy-blur:changed` event.
 - Schedule applied immediately on app startup if the current time falls inside a window.
 - Manual toggles (sidebar shield / `Alt+/`) remain useful and are not instantly reverted by a 30-second poll.
@@ -37,7 +37,7 @@ The feature serves the existing privacy use case (screen visible to others in an
 
 - Existing architecture: `PrivacyBlurConfig` in `internal/config/config.go` is the single source of truth; `App.SetPrivacyBlurSettings` / `broadcastPrivacyBlur()` in `internal/app/app.go` already persist + broadcast + emit `privacy-blur:changed`. The scheduler must reuse this path, not invent a second one.
 - Startup hooks already exist (`OnStartup` in `internal/app/app.go` starts background loops via `go …`), so a ticker loop fits the codebase.
-- Frontend is vanilla JS with sub-nav Settings panels; the Privacy Blur panel already groups rows and has a "disabled when master off" CSS rule — the schedule block must be exempt (it can turn the master back on).
+- Frontend is vanilla JS with sub-nav Settings panels. The schedule ships as its own panel (2026-12-02 decision) rather than a block under the Privacy Blur master row, so it is not affected by the "disabled when master off" CSS rule and stays editable even when blur is off.
 - `config.json` writes go through `JSONStore.update()` with atomic rename; new fields must round-trip when absent (older configs).
 - `go test ./...`, `go build ./...`, frontend `npm run build` must stay green. No new modules.
 
@@ -100,7 +100,9 @@ State kept only in memory: `lastApplied bool` and `initialized bool`. No new per
 
 ### 5.3 Frontend
 
-Inside the existing Privacy Blur panel, directly under the master row, add a schedule block (`id="settings-privacy-schedule"`, class `.privacy-schedule-block`):
+**2026-12-02 implementation decision:** the schedule UI ships as a **standalone Settings panel** ("Automatic schedule" nav item, `<section data-panel="privacy-schedule">`, block `id="settings-privacy-schedule"`) rather than as a block inside the Privacy Blur panel under the master row. Rationale: the schedule can turn blur back on, so it must stay editable when the master blur switch is off; a separate panel avoids the disabled-sub-rows rule entirely. The controls and their full-object round-trip are otherwise exactly as specified below. Consequently the `.privacy-schedule-block` CSS override described at the end of this section is **not needed** — there is no dimmed parent to escape.
+
+The intended layout (now in its own panel):
 
 ```
 Automatic schedule                         [toggle: schedule.enabled]
@@ -114,7 +116,7 @@ Manual changes stay until the next scheduled time.
 - Presets set `days` to `[1..5]`, `[0,6]`, or keep the user's selection; clicking a day chip switches the active preset to `Custom`.
 - Every control commits a **full-object round-trip** through the existing `handlers.onPrivacyBlurChange({...privacy, schedule:{...}})` path — no new binding.
 - `updatePrivacyBlurControls(settings)` re-seeds the new controls from the event payload; a preset is derived from `days` (weekday/weekend/custom) rather than stored separately.
-- CSS exception: the existing `.settings-group-disabled` rule dims sub-rows when the master is OFF, but the schedule block keeps its pointer events (it is the thing that can turn the master back on). Add a `.privacy-schedule-block` override.
+- CSS exception is unnecessary in the shipped layout: the standalone panel is not inside `#settings-privacy-blur-group`, so `.settings-group-disabled` never dims it. The schedule controls remain editable while the master blur switch is OFF, which is required because the schedule can re-enable it.
 
 ### 5.4 Docs & tests
 
@@ -129,7 +131,7 @@ Manual changes stay until the next scheduled time.
 3. **`scheduleReconcileNow`** is new: called by `SetPrivacyBlurSettings` after saving (when schedule settings changed). It diffs the current `schedule` sub-object against the pre-save value; if different → reset `initialized` and run reconcile immediately.
 4. **In-page `Alt+/` path** — goes through `handlePrivacyBlurWrite`/`SetPrivacyBlurSettings`, which invokes `scheduleReconcileNow()`. So it triggers reconciliation, but only because it's a full config write; toggling just `enabled` does not. Distinguish by diffing the whole `PrivacyBlurConfig`, not by touching only `enabled`.
 5. **30-second tick when `Schedule.Enabled == false`** — idle loop stops; clears `initialized` so the next real boundary (or restart) re-evaluates. No polling writes.
-6. **Preset derivation** — preset buttons derive from `Days []int` stored per session; clicking a chip sets a local `custom` flag. On re-seed from the event payload, re-derive only if `days` differs from what was last applied. Component-local state in the Privacy Blur panel; not persisted separately.
+6. **Preset derivation** — preset buttons derive from `Days []int` stored per session; clicking a chip sets a local `custom` flag. On re-seed from the event payload, re-derive only if `days` differs from what was last applied. Component-local state in the standalone schedule panel; not persisted separately.
 7. **Missing schedule block in UI** — guard with `if (block)` like the existing rows; absent → no-op (no crash).
 
 ## 6. Calls made (my call, correct me)

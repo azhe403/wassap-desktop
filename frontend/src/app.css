@@ -686,20 +686,8 @@ html, body {
     cursor: default;
 }
 
-/* Privacy Blur automatic schedule block. Stays interactive when the master
-   switch is off (it is what can turn the master back on), and isn't dimmed. */
-.privacy-schedule-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-}
-.settings-group-disabled .privacy-schedule-block {
-    opacity: 1;
-    pointer-events: auto;
-}
-.privacy-schedule-block .settings-input {
-    padding: 0.25rem 0.4rem;
-}
+/* Privacy Blur automatic schedule block (standalone panel). Not nested under
+   #settings-privacy-blur-group, so `.settings-group-disabled` never dims it. */
 .privacy-sched-presets,
 .privacy-sched-days {
     display: inline-flex;
