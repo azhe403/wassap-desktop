@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 )
 
@@ -66,6 +67,18 @@ type PrivacyBlurConfig struct {
 	BlurMediaPreview  bool    `json:"blurMediaPreview"`
 	BlurMediaGallery  bool    `json:"blurMediaGallery"`
 	BlurInput         bool    `json:"blurInput"`
+	Schedule          PrivacyBlurSchedule `json:"schedule,omitempty"`
+}
+
+// PrivacyBlurSchedule drives automatic on/off of the blur master switch on a
+// weekly schedule. Times are local "HH:MM" 24-hour. Days are Go weekday
+// numbers: 0=Sunday … 6=Saturday. When Enabled is true the scheduler turns
+// `enabled` on at On and off at Off on the selected days.
+type PrivacyBlurSchedule struct {
+	Enabled bool   `json:"enabled"`
+	On      string `json:"on"`
+	Off     string `json:"off"`
+	Days    []int  `json:"days"`
 }
 
 // DefaultPrivacyBlurConfig is the out-of-the-box section: everything blurred,
@@ -89,6 +102,12 @@ func DefaultPrivacyBlurConfig() PrivacyBlurConfig {
 		BlurMediaPreview:  true,
 		BlurMediaGallery:  true,
 		BlurInput:         true,
+		Schedule: PrivacyBlurSchedule{
+			Enabled: false,
+			On:      "09:00",
+			Off:     "17:00",
+			Days:    []int{1, 2, 3, 4, 5},
+		},
 	}
 }
 
@@ -107,7 +126,48 @@ func NormalizePrivacyBlurConfig(c PrivacyBlurConfig) PrivacyBlurConfig {
 	case c.AnimationDuration > 2:
 		c.AnimationDuration = 2
 	}
+	c.Schedule = normalizeSchedule(c.Schedule)
 	return c
+}
+
+// normalizeSchedule validates the schedule times (strict HH:MM, 24-hour),
+// deduplicates and sorts Days (dropping out-of-range entries), and falls back
+// to safe defaults. An active schedule with no valid days falls back to
+// weekdays so it can never silently never fire.
+func normalizeSchedule(s PrivacyBlurSchedule) PrivacyBlurSchedule {
+	if !validHHMM(s.On) {
+		s.On = "09:00"
+	}
+	if !validHHMM(s.Off) {
+		s.Off = "17:00"
+	}
+	days := make([]int, 0, len(s.Days))
+	seen := make(map[int]bool, len(s.Days))
+	for _, d := range s.Days {
+		if d < 0 || d > 6 || seen[d] {
+			continue
+		}
+		seen[d] = true
+		days = append(days, d)
+	}
+	sort.Ints(days)
+	if s.Enabled && len(days) == 0 {
+		days = []int{1, 2, 3, 4, 5}
+	}
+	s.Days = days
+	return s
+}
+
+func validHHMM(s string) bool {
+	if len(s) != 5 || s[2] != ':' {
+		return false
+	}
+	h := (int(s[0]-'0'))*10 + int(s[1]-'0')
+	m := (int(s[3]-'0'))*10 + int(s[4]-'0')
+	if s[0] < '0' || s[0] > '9' || s[1] < '0' || s[1] > '9' || s[3] < '0' || s[3] > '9' || s[4] < '0' || s[4] > '9' {
+		return false
+	}
+	return h >= 0 && h <= 23 && m >= 0 && m <= 59
 }
 
 func clampInt(v, lo, hi int) int {

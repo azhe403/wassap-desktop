@@ -81,6 +81,11 @@ type App struct {
 	// Alt+/), so no session ever observes a payload older than the store.
 	broadcastMu sync.Mutex
 
+	// privacy scheduler state (see privacy_blur_schedule.go)
+	schedMu          sync.Mutex
+	schedInitialized bool
+	schedLastApplied bool
+
 	checker    *updater.Checker
 	downloader *updater.Downloader
 	updateMu   sync.Mutex
@@ -268,6 +273,7 @@ func (a *App) SetPrivacyBlurSettings(cfg config.PrivacyBlurConfig) error {
 		return err
 	}
 	a.broadcastPrivacyBlur()
+	a.scheduleReconcileNow()
 	return nil
 }
 
@@ -768,6 +774,8 @@ func (a *App) startup(ctx context.Context) {
 	go a.updateOnStartup(ctx)
 	// Smart RAM saver periodically trims background sessions when system RAM load is high.
 	go a.smartRAMSaverLoop(ctx)
+	// Privacy blur schedule automatically toggles `enabled` on a weekly schedule.
+	go a.privacyBlurScheduleLoop(ctx)
 	// Position restore happens in the geometry polling loop (windowgeom_*.go):
 	// the window may not be visible yet when OnStartup runs, and the loop
 	// applies the saved position once the window is observable.

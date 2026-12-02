@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 
@@ -62,7 +63,7 @@ func TestPrivacyBlurRoundTrip(t *testing.T) {
 	if got == nil {
 		t.Fatal("expected settings after Set, got nil")
 	}
-	if *got != want {
+	if !reflect.DeepEqual(*got, want) {
 		t.Errorf("round trip mismatch:\nwant %+v\ngot  %+v", want, *got)
 	}
 }
@@ -162,7 +163,7 @@ func TestMergePrivacyBlurSettingsNilBaseStartsFromDefault(t *testing.T) {
 	}
 	want := config.DefaultPrivacyBlurConfig()
 	want.Enabled = true
-	if *merged != want {
+	if !reflect.DeepEqual(*merged, want) {
 		t.Errorf("nil base must start from defaults with patch applied:\nwant %+v\ngot  %+v", want, *merged)
 	}
 }
