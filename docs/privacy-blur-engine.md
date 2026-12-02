@@ -211,6 +211,27 @@ rebinding metadata — `Alt+/` is fixed.
 - **Native UI vs upstream UI:** do not port `ui/`, `minimizer/`, `icons/`, or shortcut
   rebinding — Settings and the sidebar already own those surfaces.
 
+## 7.5 Automatic schedule (privacy blur on/off)
+
+Separate from the engine itself, the app can toggle the master `enabled` flag automatically on a weekly schedule. State lives in `PrivacyBlurConfig.schedule`:
+
+```go
+type PrivacyBlurSchedule struct {
+    Enabled bool   `json:"enabled"` // schedule active
+    On      string `json:"on"`      // "HH:MM" local, 24-hour
+    Off     string `json:"off"`     // "HH:MM" local, 24-hour
+    Days    []int  `json:"days"`    // Go weekday numbers 0=Sun … 6=Sat
+}
+```
+
+- Implementation: `internal/app/privacy_blur_schedule.go`. Background goroutine `privacyBlurScheduleLoop`, 30 s ticker + immediate startup reconcile. Pure `scheduleActiveNow(now, on, off, days)`.
+- Schedule owns `enabled`. Only writes that one boolean via `MergePrivacyBlurSettings` + `broadcastPrivacyBlur`. Manual toggles (sidebar shield, `Alt+/`, master row) hold until the next real boundary; they do not reset the scheduler's `lastApplied`.
+- ON inclusive, OFF exclusive. `Off <= On` → overnight window spilling into next day; `On == Off` → 24-hour window. A window keeps running into an unselected next day. Weekday presets `[1..5]`, weekend `[0,6]`, custom days. Local time only.
+- `SetPrivacyBlurSettings` calls `scheduleReconcileNow()` after persist; schedule edits re-evaluate immediately. `SetPrivacyBlurSettings` does NOT re-enter from scheduler (`applySchedule` uses `MergePrivacyBlurSettings` + `broadcastPrivacyBlur`).
+- `config.NormalizePrivacyBlurConfig` validates `On`/`Off` strict `HH:MM`, dedups/sorts days, drops out-of-range, falls back to defaults (`09:00`/`17:00`/`[1..5]`); an active schedule with empty days falls back to weekdays.
+- Default (inactive): `Enabled=false`, `09:00`–`17:00`, weekdays.
+- UI: `frontend/src/components/settings-page.js` schedule block `#settings-privacy-schedule`; `updatePrivacyBlurControls` re-seeds it; preset derived from `days`; schedule controls not disabled when master off.
+
 ## 8. Glossary
 
 - **rule** — one entry in `WA_BLUR_RULES` (a toggle key + selectors + options).
