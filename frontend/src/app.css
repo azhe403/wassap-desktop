@@ -686,6 +686,49 @@ html, body {
     cursor: default;
 }
 
+/* Privacy Blur automatic schedule block. Stays interactive when the master
+   switch is off (it is what can turn the master back on), and isn't dimmed. */
+.privacy-schedule-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0.5rem 0 0.25rem 1.25rem;
+    border-left: 2px solid var(--border, rgba(127, 127, 127, 0.25));
+    margin: 0.25rem 0 0.5rem 1.25rem;
+}
+.settings-group-disabled .privacy-schedule-block {
+    opacity: 1;
+    pointer-events: auto;
+}
+.privacy-schedule-block .settings-input {
+    padding: 0.25rem 0.4rem;
+}
+.privacy-sched-presets,
+.privacy-sched-days {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+.privacy-sched-preset,
+.privacy-sched-day {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+    background: transparent;
+    color: inherit;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+.privacy-sched-preset.active,
+.privacy-sched-day.active {
+    background: var(--accent, #1da851);
+    border-color: var(--accent, #1da851);
+    color: #fff;
+}
+.privacy-sched-days-row { display: none; }
+.privacy-sched-days-custom .privacy-sched-days-row { display: flex; }
+
 .settings-shell {
     display: flex;
     gap: 24px;

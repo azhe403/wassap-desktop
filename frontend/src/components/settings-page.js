@@ -99,6 +99,45 @@ export function renderSettingsPage(container, handlers = {}) {
                     />
                 </label>
 
+                <div class="privacy-schedule-block" id="settings-privacy-schedule">
+                    <label class="settings-toggle-row" for="setting-privacy-schedule-enabled">
+                        <div class="settings-toggle-text">
+                            <span class="settings-toggle-title">Automatic schedule</span>
+                            <span class="settings-toggle-desc">Turn blur on and off at set times. Manual changes stay until the next scheduled time.</span>
+                        </div>
+                        <input id="setting-privacy-schedule-enabled" class="settings-checkbox" type="checkbox" />
+                    </label>
+                    <div class="settings-toggle-row" style="cursor: default;">
+                        <div class="settings-toggle-text">
+                            <span class="settings-toggle-title">Days</span>
+                        </div>
+                        <div class="privacy-sched-presets" role="group" aria-label="Schedule preset">
+                            <button type="button" class="privacy-sched-preset" data-preset="weekday">Weekday</button>
+                            <button type="button" class="privacy-sched-preset" data-preset="weekend">Weekend</button>
+                            <button type="button" class="privacy-sched-preset" data-preset="custom">Custom</button>
+                        </div>
+                    </div>
+                    <div class="settings-toggle-row" style="cursor: default;">
+                        <div class="settings-toggle-text">
+                            <span class="settings-toggle-title">On</span>
+                        </div>
+                        <input id="setting-privacy-sched-on" class="settings-input" type="time" />
+                        <span class="settings-toggle-title" style="margin-left: 0.5rem;">Off</span>
+                        <input id="setting-privacy-sched-off" class="settings-input" type="time" />
+                    </div>
+                    <div class="settings-toggle-row privacy-sched-days-row" style="cursor: default;">
+                        <div class="privacy-sched-days" role="group" aria-label="Days">
+                            <button type="button" class="privacy-sched-day" data-day="0">Sun</button>
+                            <button type="button" class="privacy-sched-day" data-day="1">Mon</button>
+                            <button type="button" class="privacy-sched-day" data-day="2">Tue</button>
+                            <button type="button" class="privacy-sched-day" data-day="3">Wed</button>
+                            <button type="button" class="privacy-sched-day" data-day="4">Thu</button>
+                            <button type="button" class="privacy-sched-day" data-day="5">Fri</button>
+                            <button type="button" class="privacy-sched-day" data-day="6">Sat</button>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="settings-toggle-row" style="cursor: default;">
                     <div class="settings-toggle-text">
                         <span class="settings-toggle-title">Mode</span>
@@ -647,6 +686,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         });
     }
 
+    // --- Privacy Blur schedule ----------------------------------------
+    const schedEnabled = container.querySelector('#setting-privacy-schedule-enabled');
+    const schedOn = container.querySelector('#setting-privacy-sched-on');
+    const schedOff = container.querySelector('#setting-privacy-sched-off');
+    const schedPresetBtns = container.querySelectorAll('.privacy-sched-preset');
+    const schedDayBtns = container.querySelectorAll('.privacy-sched-day');
+
+    function currentSchedule() {
+        const base = (privacy && privacy.schedule) || { enabled: false, on: '09:00', off: '17:00', days: [1, 2, 3, 4, 5] };
+        return { enabled: !!base.enabled, on: base.on || '09:00', off: base.off || '17:00', days: Array.isArray(base.days) ? base.days.slice() : [1, 2, 3, 4, 5] };
+    }
+    function commitSchedule(patch) {
+        if (!privacy) return;
+        commitPrivacy({ ...privacy, schedule: { ...currentSchedule(), ...patch } });
+    }
+    if (schedEnabled) {
+        schedEnabled.addEventListener('change', () => commitSchedule({ enabled: schedEnabled.checked }));
+    }
+    if (schedOn) schedOn.addEventListener('change', () => commitSchedule({ on: schedOn.value || '09:00' }));
+    if (schedOff) schedOff.addEventListener('change', () => commitSchedule({ off: schedOff.value || '17:00' }));
+    schedPresetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const kind = btn.getAttribute('data-preset');
+            const days = kind === 'weekday' ? [1, 2, 3, 4, 5] : kind === 'weekend' ? [0, 6] : currentSchedule().days;
+            commitSchedule({ days });
+        });
+    });
+    schedDayBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const d = Number(btn.getAttribute('data-day'));
+            const days = currentSchedule().days.slice();
+            const i = days.indexOf(d);
+            if (i >= 0) days.splice(i, 1); else days.push(d);
+            days.sort((a, b) => a - b);
+            commitSchedule({ days });
+        });
+    });
     // --- Software Update section ----------------------------------------
 
     const autoUpdate = container.querySelector('#setting-auto-update');
@@ -988,6 +1064,33 @@ export function updatePrivacyBlurControls(settings) {
 
     const lastNCount = group.querySelector('#setting-privacy-lastn-count');
     if (lastNCount) lastNCount.value = String(settings.unblurLastNCount ?? 3);
+
+    // Schedule block: re-seed from payload. Not disabled by master-off. Guard
+    // when the block isn't in the DOM. Preset is derived from `days`.
+    const sched = group.querySelector('#settings-privacy-schedule');
+    if (sched) {
+        const s = settings.schedule || { enabled: false, on: '09:00', off: '17:00', days: [1, 2, 3, 4, 5] };
+        const sEnabled = sched.querySelector('#setting-privacy-schedule-enabled');
+        if (sEnabled) sEnabled.checked = !!s.enabled;
+        const sOn = sched.querySelector('#setting-privacy-sched-on');
+        if (sOn) sOn.value = s.on || '09:00';
+        const sOff = sched.querySelector('#setting-privacy-sched-off');
+        if (sOff) sOff.value = s.off || '17:00';
+        const days = Array.isArray(s.days) ? s.days : [1, 2, 3, 4, 5];
+        sched.querySelectorAll('.privacy-sched-day').forEach((btn) => {
+            const on = days.includes(Number(btn.getAttribute('data-day')));
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const preset = (days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d))) ? 'weekday'
+            : (days.length === 2 && days.includes(0) && days.includes(6)) ? 'weekend' : 'custom';
+        sched.querySelectorAll('.privacy-sched-preset').forEach((btn) => {
+            const on = btn.getAttribute('data-preset') === preset;
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        sched.classList.toggle('privacy-sched-days-custom', preset === 'custom');
+    }
 }
 
 /**
