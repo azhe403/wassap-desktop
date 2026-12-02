@@ -105,7 +105,7 @@ export function renderSettingsPage(container, handlers = {}) {
                     />
                 </label>
 
-                
+
 
                 <div class="settings-toggle-row" style="cursor: default;">
                     <div class="settings-toggle-text">
