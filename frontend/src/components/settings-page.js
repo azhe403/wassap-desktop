@@ -9,6 +9,7 @@
 import { versionLabel } from '../utils/version-label.mjs';
 
 let settingsActivePanel = 'general';
+let schedCustomPreset = false; // UI-only: Custom schedule preset is selected
 let installedBuildDate = ''; // cached from GetVersion() so the comparison can fill in either order
 
 function formatBuildUTC(iso) {
@@ -37,6 +38,10 @@ export function renderSettingsPage(container, handlers = {}) {
                     <button class="settings-nav-item" type="button" data-panel="privacy">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.8v5.4c0 4.6-3 7.9-7 9.8-4-1.9-7-5.2-7-9.8V5.8L12 3z"/><path d="M9.5 12l2 2 3.5-3.5"/></svg>
                         <span>Privacy Blur</span>
+                    </button>
+                    <button class="settings-nav-item" type="button" data-panel="privacy-schedule">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        <span>Automatic schedule</span>
                     </button>
                     <button class="settings-nav-item" type="button" data-panel="update">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
@@ -99,44 +104,7 @@ export function renderSettingsPage(container, handlers = {}) {
                     />
                 </label>
 
-                <div class="privacy-schedule-block" id="settings-privacy-schedule">
-                    <label class="settings-toggle-row" for="setting-privacy-schedule-enabled">
-                        <div class="settings-toggle-text">
-                            <span class="settings-toggle-title">Automatic schedule</span>
-                            <span class="settings-toggle-desc">Turn blur on and off at set times. Manual changes stay until the next scheduled time.</span>
-                        </div>
-                        <input id="setting-privacy-schedule-enabled" class="settings-checkbox" type="checkbox" />
-                    </label>
-                    <div class="settings-toggle-row" style="cursor: default;">
-                        <div class="settings-toggle-text">
-                            <span class="settings-toggle-title">Days</span>
-                        </div>
-                        <div class="privacy-sched-presets" role="group" aria-label="Schedule preset">
-                            <button type="button" class="privacy-sched-preset" data-preset="weekday">Weekday</button>
-                            <button type="button" class="privacy-sched-preset" data-preset="weekend">Weekend</button>
-                            <button type="button" class="privacy-sched-preset" data-preset="custom">Custom</button>
-                        </div>
-                    </div>
-                    <div class="settings-toggle-row" style="cursor: default;">
-                        <div class="settings-toggle-text">
-                            <span class="settings-toggle-title">On</span>
-                        </div>
-                        <input id="setting-privacy-sched-on" class="settings-input" type="time" />
-                        <span class="settings-toggle-title" style="margin-left: 0.5rem;">Off</span>
-                        <input id="setting-privacy-sched-off" class="settings-input" type="time" />
-                    </div>
-                    <div class="settings-toggle-row privacy-sched-days-row" style="cursor: default;">
-                        <div class="privacy-sched-days" role="group" aria-label="Days">
-                            <button type="button" class="privacy-sched-day" data-day="0">Sun</button>
-                            <button type="button" class="privacy-sched-day" data-day="1">Mon</button>
-                            <button type="button" class="privacy-sched-day" data-day="2">Tue</button>
-                            <button type="button" class="privacy-sched-day" data-day="3">Wed</button>
-                            <button type="button" class="privacy-sched-day" data-day="4">Thu</button>
-                            <button type="button" class="privacy-sched-day" data-day="5">Fri</button>
-                            <button type="button" class="privacy-sched-day" data-day="6">Sat</button>
-                        </div>
-                    </div>
-                </div>
+                
 
                 <div class="settings-toggle-row" style="cursor: default;">
                     <div class="settings-toggle-text">
@@ -263,7 +231,49 @@ export function renderSettingsPage(container, handlers = {}) {
 
                     </section>
 
-                    <section class="settings-panel" data-panel="update" aria-label="Software Update settings">
+                    <section class="settings-panel" data-panel="privacy-schedule" aria-label="Automatic schedule settings">
+            <div class="settings-section-title">Auto blur schedule</div>
+            <div class="settings-group" id="settings-privacy-schedule"><label class="settings-toggle-row" for="setting-privacy-schedule-enabled">
+                        <div class="settings-toggle-text">
+                            <span class="settings-toggle-title">Enable schedule</span>
+                            <span class="settings-toggle-desc">Turn blur on and off at set times. Manual changes stay until the next scheduled time.</span>
+                        </div>
+                        <input id="setting-privacy-schedule-enabled" class="settings-checkbox" type="checkbox" />
+                    </label>
+                    <div class="settings-toggle-row" style="cursor: default;">
+                        <div class="settings-toggle-text">
+                            <span class="settings-toggle-title">Days</span>
+                        </div>
+                        <div class="privacy-sched-presets" role="group" aria-label="Schedule preset">
+                            <button type="button" class="privacy-sched-preset" data-preset="weekday">Weekday</button>
+                            <button type="button" class="privacy-sched-preset" data-preset="weekend">Weekend</button>
+                            <button type="button" class="privacy-sched-preset" data-preset="custom">Custom</button>
+                        </div>
+                    </div>
+                    <div class="settings-toggle-row privacy-sched-days-row" style="cursor: default;">
+                        <span class="settings-toggle-title">Custom days:</span>
+                        <div class="privacy-sched-days" role="group" aria-label="Days">
+                            <button type="button" class="privacy-sched-day" data-day="0">Sun</button>
+                            <button type="button" class="privacy-sched-day" data-day="1">Mon</button>
+                            <button type="button" class="privacy-sched-day" data-day="2">Tue</button>
+                            <button type="button" class="privacy-sched-day" data-day="3">Wed</button>
+                            <button type="button" class="privacy-sched-day" data-day="4">Thu</button>
+                            <button type="button" class="privacy-sched-day" data-day="5">Fri</button>
+                            <button type="button" class="privacy-sched-day" data-day="6">Sat</button>
+                        </div>
+                    </div>
+                    <div class="settings-toggle-row" style="cursor: default;">
+                        <div class="settings-toggle-text">
+                            <span class="settings-toggle-title">On</span>
+                        </div>
+                        <input id="setting-privacy-sched-on" class="settings-input" type="time" />
+                        <span class="settings-toggle-title" style="margin-left: 0.5rem;">Off</span>
+                        <input id="setting-privacy-sched-off" class="settings-input" type="time" />
+                    </div>
+            </div>
+        </section>
+
+        <section class="settings-panel" data-panel="update" aria-label="Software Update settings">
             <div class="settings-section-title">Software Update</div>
             <div class="settings-group">
                 <label class="settings-toggle-row" for="setting-auto-update">
@@ -709,7 +719,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     schedPresetBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
             const kind = btn.getAttribute('data-preset');
-            const days = kind === 'weekday' ? [1, 2, 3, 4, 5] : kind === 'weekend' ? [0, 6] : currentSchedule().days;
+            if (kind === 'custom') {
+                // Custom only reveals day chips; no data change to commit.
+                schedCustomPreset = true;
+                updatePrivacyBlurControls(privacy);
+                return;
+            }
+            schedCustomPreset = false;
+            const days = kind === 'weekday' ? [1, 2, 3, 4, 5] : [0, 6];
             commitSchedule({ days });
         });
     });
@@ -720,6 +737,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
             const i = days.indexOf(d);
             if (i >= 0) days.splice(i, 1); else days.push(d);
             days.sort((a, b) => a - b);
+            schedCustomPreset = true;
             commitSchedule({ days });
         });
     });
@@ -1067,7 +1085,7 @@ export function updatePrivacyBlurControls(settings) {
 
     // Schedule block: re-seed from payload. Not disabled by master-off. Guard
     // when the block isn't in the DOM. Preset is derived from `days`.
-    const sched = group.querySelector('#settings-privacy-schedule');
+    const sched = document.querySelector('#settings-privacy-schedule');
     if (sched) {
         const s = settings.schedule || { enabled: false, on: '09:00', off: '17:00', days: [1, 2, 3, 4, 5] };
         const sEnabled = sched.querySelector('#setting-privacy-schedule-enabled');
@@ -1082,8 +1100,9 @@ export function updatePrivacyBlurControls(settings) {
             btn.classList.toggle('active', on);
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
-        const preset = (days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d))) ? 'weekday'
+        let preset = (days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d))) ? 'weekday'
             : (days.length === 2 && days.includes(0) && days.includes(6)) ? 'weekend' : 'custom';
+        if (schedCustomPreset) preset = 'custom'; // UI-only override; day edits stay in Custom
         sched.querySelectorAll('.privacy-sched-preset').forEach((btn) => {
             const on = btn.getAttribute('data-preset') === preset;
             btn.classList.toggle('active', on);

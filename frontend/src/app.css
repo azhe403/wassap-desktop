@@ -692,9 +692,6 @@ html, body {
     display: flex;
     flex-direction: column;
     gap: 0;
-    padding: 0.5rem 0 0.25rem 1.25rem;
-    border-left: 2px solid var(--border, rgba(127, 127, 127, 0.25));
-    margin: 0.25rem 0 0.5rem 1.25rem;
 }
 .settings-group-disabled .privacy-schedule-block {
     opacity: 1;
