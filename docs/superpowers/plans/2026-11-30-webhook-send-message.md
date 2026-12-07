@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-30-webhook-send-message-design.md`
 
+> **2026-12-07 sync note:** the shipped API differs from some step snippets below. The spec is authoritative. Actual names: `webhook.Result` (not `SendResult`), `Sender.SendMessage` (not `SendViaSession`), `webhook.NewServer` / `(*Server).Start` (not `New` / `Listen`), sentinels `ErrAccountNotFound`, `ErrSessionNotOpen`, `ErrSendTimeout`, `ErrSendFailed`, a 5-argument send-result hook with `chat`, and extra `GET /openapi.json`, `/openapi.yaml`, `/docs` routes backed by `openapi.go`.
+
 ## Global Constraints
 
 - `internal/webhook` must not import `internal/app`. It may import `internal/browser` for `browser.ProfileID`.

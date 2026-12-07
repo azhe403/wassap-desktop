@@ -28,11 +28,11 @@ import (
 // are part of the ABI and never change once an interface ships.
 
 const (
-	comVtblQueryInterface       = 0
-	comVtblAddRef               = 1
-	comVtblRelease              = 2
-	iCoreWebView2_13GetProfile  = 105
-	profile4SetPermissionState  = 15
+	comVtblQueryInterface      = 0
+	comVtblAddRef              = 1
+	comVtblRelease             = 2
+	iCoreWebView2_13GetProfile = 105
+	profile4SetPermissionState = 15
 
 	coreWebView2PermissionKindNotifications = 4
 	coreWebView2PermissionStateAllow        = 1
@@ -246,6 +246,23 @@ func wireNotificationClickMessage(s *Session, c *edge.Chromium) {
 					hook(msg.Values)
 				}()
 			}
+		case "send-result":
+			// A webhook send finished in the page. Hand the outcome to the app;
+			// it completes the pending HTTP request by id.
+			reqID, _ := msg.Values["id"].(string)
+			ok, _ := msg.Values["ok"].(bool)
+			errMsg, _ := msg.Values["error"].(string)
+			chat, _ := msg.Values["chat"].(string)
+			if hook := s.host.sendResultHook(); hook != nil && reqID != "" {
+				go func() {
+					defer func() {
+						if r := recover(); r != nil {
+							log.Printf("webview2: send-result hook panicked: %v", r)
+						}
+					}()
+					hook(profile, reqID, ok, errMsg, chat)
+				}()
+			}
 		case "avatar-update":
 			hook := s.host.avatarOnUpdate()
 			dataURI, _ := msg.Values["dataUrl"].(string)
@@ -276,12 +293,13 @@ func runAvatarHook(hook func(browser.ProfileID, string), profile browser.Profile
 
 // injectAccountLabel installs a window.Notification wrapper on the session's
 // pages. The wrapper does two things for every notification the page creates:
-//   1. it prefixes the title with the account label (e.g. "[a01] Sender") so
-//      desktop alerts from two sessions are distinguishable; and
-//   2. it attaches a click listener that posts a message to the host, which
-//      restores the app window and switches to the account that sent the
-//      notification (the backend re-emits it as a Wails event the frontend
-//      turns into its usual switch flow).
+//  1. it prefixes the title with the account label (e.g. "[a01] Sender") so
+//     desktop alerts from two sessions are distinguishable; and
+//  2. it attaches a click listener that posts a message to the host, which
+//     restores the app window and switches to the account that sent the
+//     notification (the backend re-emits it as a Wails event the frontend
+//     turns into its usual switch flow).
+//
 // The wrapper preserves the constructor's static surface (permission,
 // requestPermission, maxActions) and its prototype chain, because the page
 // both reads and constructs Notification.

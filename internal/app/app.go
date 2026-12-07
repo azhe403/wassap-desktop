@@ -20,6 +20,7 @@ import (
 	"wassap-desktop/internal/privacyblur"
 	"wassap-desktop/internal/storage"
 	"wassap-desktop/internal/updater"
+	"wassap-desktop/internal/webhook"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -36,8 +37,10 @@ type HostController interface {
 	SetVisible(visible bool) error
 	SetActiveSession(id browser.ProfileID)
 	EvalAll(script string)
+	EvalOne(id browser.ProfileID, script string) error
 	SetPrivacyDelegate(prelude func() string, onWrite func(map[string]any))
 	SetAvatarDelegate(onUpdate func(browser.ProfileID, string))
+	SetSendResultDelegate(fn func(browser.ProfileID, string, bool, string, string))
 	SetSmartRAMSaver(enabled bool)
 }
 
@@ -80,6 +83,15 @@ type App struct {
 	// EvalAll → event) across the two write paths (settings save and in-page
 	// Alt+/), so no session ever observes a payload older than the store.
 	broadcastMu sync.Mutex
+
+	// Local webhook (/send) state. pendingSends correlates an HTTP request
+	// with the page's send-result reply; sendLocks serialize sends per account
+	// so two automations cannot type into the same session at once.
+	webhookServer  *webhook.Server
+	pendingSendsMu sync.Mutex
+	pendingSends   map[string]chan sendOutcome
+	sendLocksMu    sync.Mutex
+	sendLocks      map[string]*sync.Mutex
 
 	// privacy scheduler state (see privacy_blur_schedule.go)
 	schedMu          sync.Mutex
@@ -145,6 +157,8 @@ func New(dirs appdirs.Dirs, legacyMode bool, build VersionInfo) *App {
 		avatarStore:   avatar.NewStore(dirs.Data),
 		closeToTray:   closeToTray,
 		smartRAMSaver: smartRAMSaver,
+		pendingSends:  make(map[string]chan sendOutcome),
+		sendLocks:     make(map[string]*sync.Mutex),
 	}
 	windowState, wsErr := cfgStore.GetWindowState()
 	if wsErr != nil {
@@ -164,6 +178,7 @@ func New(dirs appdirs.Dirs, legacyMode bool, build VersionInfo) *App {
 			app.handlePrivacyBlurWrite,
 		)
 		app.host.SetAvatarDelegate(app.handleAvatarUpdate)
+		app.host.SetSendResultDelegate(app.handleSendResult)
 		app.host.SetSmartRAMSaver(smartRAMSaver)
 	}
 
@@ -776,6 +791,9 @@ func (a *App) startup(ctx context.Context) {
 	go a.smartRAMSaverLoop(ctx)
 	// Privacy blur schedule automatically toggles `enabled` on a weekly schedule.
 	go a.privacyBlurScheduleLoop(ctx)
+	// Local webhook for sending messages through the logged-in session. It is
+	// fail-soft: a busy port logs and leaves the desktop app running.
+	a.startWebhook()
 	// Position restore happens in the geometry polling loop (windowgeom_*.go):
 	// the window may not be visible yet when OnStartup runs, and the loop
 	// applies the saved position once the window is observable.
@@ -843,6 +861,7 @@ func (a *App) trimBackgroundSessions(load uint32) {
 func (a *App) shutdown(ctx context.Context) {
 	shutdownStart := time.Now()
 	log.Printf("shutdown: start")
+	a.stopWebhook()
 	a.mu.Lock()
 	if a.geomStop != nil {
 		close(a.geomStop)

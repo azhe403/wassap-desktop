@@ -111,6 +111,10 @@ type Host struct {
 	// URI means the photo was cleared. Set once at start-up via
 	// SetAvatarDelegate.
 	onAvatarUpdate func(browser.ProfileID, string)
+	// onSendResult receives "send-result" page messages (webhook sends in
+	// flight); profile is the sending session, reqID correlates the page reply
+	// to the pending HTTP request. Set once at start-up via SetSendResultDelegate.
+	onSendResult func(browser.ProfileID, string, bool, string, string)
 	// visible reports whether session windows may be shown at all. The frontend
 	// turns it off while a modal or the settings page owns the content area, so
 	// an account switch cannot superimpose a session over that page.
@@ -299,21 +303,63 @@ func (h *Host) avatarOnUpdate() func(browser.ProfileID, string) {
 // session callback. Errors are logged and dropped; privacy is best-effort.
 func (h *Host) EvalAll(script string) {
 	for s := range h.sessionsSnapshot() {
-		s.evalScript(script)
+		_ = s.evalScript(script)
 	}
 }
 
-// evalScript queues script on the session's UI thread.
-func (s *Session) evalScript(script string) {
+// evalScript queues script on the session's UI thread and reports whether it
+// was accepted for delivery, so targeted callers can distinguish a queued
+// script from a dead or browser-less session.
+func (s *Session) evalScript(script string) error {
 	if !s.Alive() {
-		return
+		return fmt.Errorf("webview2: session %s is not alive", s.profile)
 	}
-	_ = s.call(func() error {
-		if s.chromium != nil {
-			s.chromium.Eval(script)
+	return s.call(func() error {
+		if s.chromium == nil {
+			return fmt.Errorf("webview2: session %s has no browser", s.profile)
 		}
+		s.chromium.Eval(script)
 		return nil
 	})
+}
+
+// SetSendResultDelegate installs the webhook send-result hook. It runs on its
+// own goroutine from the page message callback; it must not block the session
+// message pump. Set once at start-up, before any session can send.
+func (h *Host) SetSendResultDelegate(fn func(browser.ProfileID, string, bool, string, string)) {
+	h.mu.Lock()
+	h.onSendResult = fn
+	h.mu.Unlock()
+}
+
+// sendResultHook returns the webhook send-result hook, or nil.
+func (h *Host) sendResultHook() func(browser.ProfileID, string, bool, string, string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.onSendResult
+}
+
+// sessionByID returns the open session for id, or nil when none is open.
+func (h *Host) sessionByID(id browser.ProfileID) *Session {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for s := range h.sessions {
+		if s.profile == id {
+			return s
+		}
+	}
+	return nil
+}
+
+// EvalOne runs script on the open session for id, fire-and-forget. It errors
+// when no session for id is open, so callers can distinguish "not logged in /
+// not opened" from a queued script.
+func (h *Host) EvalOne(id browser.ProfileID, script string) error {
+	s := h.sessionByID(id)
+	if s == nil {
+		return fmt.Errorf("webview2: no open session for %s", id)
+	}
+	return s.evalScript(script)
 }
 
 // SetDisplayNames replaces the profile-id to account-name mapping used for

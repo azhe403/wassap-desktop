@@ -31,10 +31,16 @@ func (s *stubHost) SetActiveSession(id browser.ProfileID) {}
 
 func (s *stubHost) EvalAll(script string) {}
 
+func (s *stubHost) EvalOne(browser.ProfileID, string) error {
+	return errors.New("platform not supported yet in Pecut 2")
+}
+
 func (s *stubHost) SetPrivacyDelegate(prelude func() string, onWrite func(map[string]any)) {
 }
 
 func (s *stubHost) SetAvatarDelegate(func(browser.ProfileID, string)) {}
+
+func (s *stubHost) SetSendResultDelegate(func(browser.ProfileID, string, bool, string, string)) {}
 
 func (s *stubHost) SetSmartRAMSaver(enabled bool) {}
 

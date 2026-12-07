@@ -43,6 +43,7 @@ what exists today.
 | `internal/browser` | Platform-independent `ProfileManager` (create/open/close/delete, locks, crash recovery) |
 | `internal/platform/windows` | WebView2 host + Win32 locks + storage inspector + system tray (`tray/`) |
 | `internal/config` | Atomic JSON app configuration store (`config.json`) |
+| `internal/webhook` | Localhost Chi HTTP webhook (`POST /send`, plus `GET /openapi.json`, `/openapi.yaml` and the `/docs` try-it page) that sends through an already-open WhatsApp Web session via injected JS; `Sender` interface keeps it free of an `internal/app` import |
 | `app.go` / `main.go` | Wails facade: thin bindings, asset serving, legacy-mode redirect, window embedding |
 | `windowgeom_windows.go` / `windowgeom_other.go` | Win32 main-window geometry: poll, clamp/restore, `SetWindowPos` (no-op off Windows) |
 

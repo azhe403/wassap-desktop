@@ -44,29 +44,34 @@ type AppConfig struct {
 	PrivacyBlur *PrivacyBlurConfig `json:"privacyBlur,omitempty"`
 	// SmartRAMSaver enables periodic background RAM trimming when system memory is high. Default true.
 	SmartRAMSaver *bool `json:"smartRAMSaver,omitempty"`
+	// HTTPPort is the localhost webhook port. Nil means DefaultHTTPPort.
+	HTTPPort *int `json:"httpPort,omitempty"`
 }
+
+// DefaultHTTPPort is the localhost webhook port used when config.json does not set one.
+const DefaultHTTPPort = 17890
 
 // PrivacyBlurConfig holds the privacy blur settings. Its keys intentionally
 // mirror the upstream engine's DEFAULT_SETTINGS names so the vendored engine
 // and this store stay trivially comparable. All zero values are invalid in
 // practice; use NormalizePrivacyBlurConfig.
 type PrivacyBlurConfig struct {
-	Enabled           bool    `json:"enabled"`
-	PrivacyMode       string  `json:"privacyMode"` // "blur" | "redacted"
-	BlurAmount        int     `json:"blurAmount"`  // px, 1..10
-	Animation         bool    `json:"animation"`
-	AnimationDuration float64 `json:"animationDuration"` // seconds, 0.05..2
-	InputOpacity      int     `json:"inputOpacity"`     // 0..100
-	UnblurLastN       bool    `json:"unblurLastN"`
-	UnblurLastNCount  int     `json:"unblurLastNCount"` // 1..10
-	BlurAvatars       bool    `json:"blurAvatars"`
-	BlurNames         bool    `json:"blurNames"`
-	BlurPreviews      bool    `json:"blurPreviews"`
-	BlurTextChats     bool    `json:"blurTextChats"`
-	BlurStickers      bool    `json:"blurStickers"`
-	BlurMediaPreview  bool    `json:"blurMediaPreview"`
-	BlurMediaGallery  bool    `json:"blurMediaGallery"`
-	BlurInput         bool    `json:"blurInput"`
+	Enabled           bool                `json:"enabled"`
+	PrivacyMode       string              `json:"privacyMode"` // "blur" | "redacted"
+	BlurAmount        int                 `json:"blurAmount"`  // px, 1..10
+	Animation         bool                `json:"animation"`
+	AnimationDuration float64             `json:"animationDuration"` // seconds, 0.05..2
+	InputOpacity      int                 `json:"inputOpacity"`      // 0..100
+	UnblurLastN       bool                `json:"unblurLastN"`
+	UnblurLastNCount  int                 `json:"unblurLastNCount"` // 1..10
+	BlurAvatars       bool                `json:"blurAvatars"`
+	BlurNames         bool                `json:"blurNames"`
+	BlurPreviews      bool                `json:"blurPreviews"`
+	BlurTextChats     bool                `json:"blurTextChats"`
+	BlurStickers      bool                `json:"blurStickers"`
+	BlurMediaPreview  bool                `json:"blurMediaPreview"`
+	BlurMediaGallery  bool                `json:"blurMediaGallery"`
+	BlurInput         bool                `json:"blurInput"`
 	Schedule          PrivacyBlurSchedule `json:"schedule,omitempty"`
 }
 
@@ -190,6 +195,8 @@ type Store interface {
 	GetCloseToTray() (bool, error)
 	SetSmartRAMSaver(enabled bool) error
 	GetSmartRAMSaver() (bool, error)
+	SetHTTPPort(port int) error
+	GetHTTPPort() (int, error)
 	SetWindowState(state WindowState) error
 	GetWindowState() (*WindowState, error)
 	SetAutoUpdate(enabled bool) error
@@ -353,6 +360,32 @@ func (s *JSONStore) GetSmartRAMSaver() (bool, error) {
 	return *cfg.SmartRAMSaver, nil
 }
 
+// SetHTTPPort updates and persists the localhost webhook port.
+func (s *JSONStore) SetHTTPPort(port int) error {
+	if !validHTTPPort(port) {
+		return fmt.Errorf("config: invalid httpPort %d (want 1..65535)", port)
+	}
+	p := port
+	return s.update(func(cfg *AppConfig) { cfg.HTTPPort = &p })
+}
+
+// GetHTTPPort loads and returns the localhost webhook port.
+// Defaults to DefaultHTTPPort when unset or invalid on disk.
+func (s *JSONStore) GetHTTPPort() (int, error) {
+	cfg, err := s.Load()
+	if err != nil {
+		return DefaultHTTPPort, err
+	}
+	if cfg.HTTPPort == nil || !validHTTPPort(*cfg.HTTPPort) {
+		return DefaultHTTPPort, nil
+	}
+	return *cfg.HTTPPort, nil
+}
+
+func validHTTPPort(port int) bool {
+	return port >= 1 && port <= 65535
+}
+
 // UpdateChannels are the update channels the app understands.
 const (
 	UpdateChannelStable  = "stable"
@@ -459,37 +492,69 @@ func applyPrivacyBlurPatch(base PrivacyBlurConfig, patch map[string]any) Privacy
 	for key, value := range patch {
 		switch key {
 		case "enabled":
-			if v, ok := value.(bool); ok { base.Enabled = v }
+			if v, ok := value.(bool); ok {
+				base.Enabled = v
+			}
 		case "privacyMode":
-			if v, ok := value.(string); ok { base.PrivacyMode = v }
+			if v, ok := value.(string); ok {
+				base.PrivacyMode = v
+			}
 		case "blurAmount":
-			if v, ok := asIntPatch(value); ok { base.BlurAmount = v }
+			if v, ok := asIntPatch(value); ok {
+				base.BlurAmount = v
+			}
 		case "animation":
-			if v, ok := value.(bool); ok { base.Animation = v }
+			if v, ok := value.(bool); ok {
+				base.Animation = v
+			}
 		case "animationDuration":
-			if v, ok := value.(float64); ok { base.AnimationDuration = v }
+			if v, ok := value.(float64); ok {
+				base.AnimationDuration = v
+			}
 		case "inputOpacity":
-			if v, ok := asIntPatch(value); ok { base.InputOpacity = v }
+			if v, ok := asIntPatch(value); ok {
+				base.InputOpacity = v
+			}
 		case "unblurLastN":
-			if v, ok := value.(bool); ok { base.UnblurLastN = v }
+			if v, ok := value.(bool); ok {
+				base.UnblurLastN = v
+			}
 		case "unblurLastNCount":
-			if v, ok := asIntPatch(value); ok { base.UnblurLastNCount = v }
+			if v, ok := asIntPatch(value); ok {
+				base.UnblurLastNCount = v
+			}
 		case "blurAvatars":
-			if v, ok := value.(bool); ok { base.BlurAvatars = v }
+			if v, ok := value.(bool); ok {
+				base.BlurAvatars = v
+			}
 		case "blurNames":
-			if v, ok := value.(bool); ok { base.BlurNames = v }
+			if v, ok := value.(bool); ok {
+				base.BlurNames = v
+			}
 		case "blurPreviews":
-			if v, ok := value.(bool); ok { base.BlurPreviews = v }
+			if v, ok := value.(bool); ok {
+				base.BlurPreviews = v
+			}
 		case "blurTextChats":
-			if v, ok := value.(bool); ok { base.BlurTextChats = v }
+			if v, ok := value.(bool); ok {
+				base.BlurTextChats = v
+			}
 		case "blurStickers":
-			if v, ok := value.(bool); ok { base.BlurStickers = v }
+			if v, ok := value.(bool); ok {
+				base.BlurStickers = v
+			}
 		case "blurMediaPreview":
-			if v, ok := value.(bool); ok { base.BlurMediaPreview = v }
+			if v, ok := value.(bool); ok {
+				base.BlurMediaPreview = v
+			}
 		case "blurMediaGallery":
-			if v, ok := value.(bool); ok { base.BlurMediaGallery = v }
+			if v, ok := value.(bool); ok {
+				base.BlurMediaGallery = v
+			}
 		case "blurInput":
-			if v, ok := value.(bool); ok { base.BlurInput = v }
+			if v, ok := value.(bool); ok {
+				base.BlurInput = v
+			}
 		}
 	}
 	return NormalizePrivacyBlurConfig(base)

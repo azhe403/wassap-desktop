@@ -77,6 +77,22 @@ cd frontend && npm run build
 
 Wassap Desktop can blur sensitive WhatsApp content until you hover it — names, profile photos, message previews, bubbles, stickers, media and the typing field — via **Settings → Privacy Blur** or the shield button in the sidebar (`Alt+/` toggles in a chat). Everything runs locally; nothing is sent anywhere. An optional **Automatic schedule** turns blur on/off at set times on chosen days (Weekday/Weekend/Custom).
 
+## Local Webhook (Send Messages over HTTP)
+
+Wassap Desktop ships a localhost-only webhook so local automation can send a message through the app's already-logged-in WhatsApp Web session.
+
+- Endpoint: `POST http://127.0.0.1:<port>/send`
+- Default port: `17890`. Change it with `httpPort` in `~/.local/config/wassap-desktop/config.json`.
+- Body: `{ "account": "<account-id>", "to": "+6281234567890", "text": "hello" }`. All three fields are required; `GET /accounts` lists the account ids.
+
+```bash
+curl -X POST http://127.0.0.1:17890/send \
+  -H 'Content-Type: application/json' \
+  -d '{ "account": "account-a", "to": "+6281234567890", "text": "hello from webhook" }'
+```
+
+The target account's session must already be open in the app. The webhook waits up to ~10 seconds for WhatsApp Web to confirm the send and returns JSON (`ok`, `account`, `to`, `sentAt`); failures map to `400` (bad request), `404` (unknown account), `503` (session not open), `504` (timeout), or `502` (page reported a send failure). `GET /` is a health check; `GET /openapi.json` (also `/openapi.yaml`) serves the OpenAPI spec and `GET /console` is a small try-it page.
+
 ## Credits
 
 The privacy blur engine is adapted from **WhatsApp Privacy Blur** by Nyihui —

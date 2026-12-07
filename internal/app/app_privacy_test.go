@@ -36,6 +36,10 @@ func (f *fakeHost) SetPrivacyDelegate(prelude func() string, onWrite func(map[st
 
 func (f *fakeHost) SetAvatarDelegate(func(browser.ProfileID, string)) {}
 
+func (f *fakeHost) EvalOne(browser.ProfileID, string) error { return nil }
+
+func (f *fakeHost) SetSendResultDelegate(func(browser.ProfileID, string, bool, string, string)) {}
+
 func (f *fakeHost) SetSmartRAMSaver(bool) {}
 
 func (f *fakeHost) last() string {
