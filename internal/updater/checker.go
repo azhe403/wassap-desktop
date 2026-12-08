@@ -98,7 +98,7 @@ func (c *Checker) Check(ctx context.Context, p Prefs, force bool) (Status, error
 	if err != nil {
 		cached = UpdateCheckCache{}
 	}
-	if !force && fresh(cached, c.now()) {
+	if !force && fresh(cached, c.now(), c.version) {
 		return statusFromCache(cached), nil
 	}
 
@@ -140,11 +140,20 @@ func (c *Checker) cache() *Cache { return &Cache{Path: c.cachePath} }
 
 // Snapshot reads the cached status without touching the network. Before the
 // first check completes it reports StateUnknown. Used to give the UI an
-// initial paint without waiting for a check result.
+// initial paint without waiting for a check result. A cache written by a
+// different binary (an update was just applied) is treated as empty: it must
+// not paint the previous build's result as the current one.
 func (c *Checker) Snapshot() Status {
 	cached, err := c.cache().Load()
 	if err != nil {
 		cached = UpdateCheckCache{}
+	}
+	channel := cached.Channel
+	if channel == "" {
+		channel = "stable"
+	}
+	if c.staleForRunningBinary(cached) {
+		return Status{State: StateUnknown, Channel: channel, CurrentVersion: c.version}
 	}
 	empty := cached.LastAttempt.IsZero() && cached.CheckedAt.IsZero() &&
 		cached.LastError == "" && cached.CurrentVersion == "" && cached.Channel == ""
@@ -159,9 +168,20 @@ func (c *Checker) Snapshot() Status {
 	return st
 }
 
+// staleForRunningBinary reports whether the cache was written by a different
+// binary than the running one. This is what makes the first check after an
+// update run immediately instead of showing the previous build's result for
+// up to 12 hours. An empty cached version (older cache files) is not stale.
+func (c *Checker) staleForRunningBinary(cached UpdateCheckCache) bool {
+	return cached.CurrentVersion != "" && c.version != "" && cached.CurrentVersion != c.version
+}
+
 // fresh reports whether the last attempt is recent enough to skip the network.
-func fresh(c UpdateCheckCache, now time.Time) bool {
+func fresh(c UpdateCheckCache, now time.Time, currentVersion string) bool {
 	if c.LastAttempt.IsZero() {
+		return false
+	}
+	if c.CurrentVersion != "" && currentVersion != "" && c.CurrentVersion != currentVersion {
 		return false
 	}
 	window := 12 * time.Hour
