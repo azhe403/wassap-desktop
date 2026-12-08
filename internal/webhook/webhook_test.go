@@ -27,7 +27,7 @@ func (f *fakeSender) Accounts() []AccountOption { return f.accounts }
 
 func postSend(t *testing.T, s *Server, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/send", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/send-message", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, req)
@@ -37,7 +37,7 @@ func postSend(t *testing.T, s *Server, body string) *httptest.ResponseRecorder {
 func TestHealth(t *testing.T) {
 	s := NewServer(&fakeSender{}, "v1")
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	s.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d", rec.Code)
@@ -71,6 +71,7 @@ func TestSendValidation(t *testing.T) {
 		`{"account":"acc1","text":"hi"}`,
 		`{"account":"acc1","to":"+62812"}`,
 		`{"account":"acc1","to":"+62812","text":""}`,
+		`{"account":"acc1","to":"+","text":"hi"}`,
 		`not json`,
 	} {
 		rec := postSend(t, s, body)
@@ -156,8 +157,8 @@ func TestOpenAPIJSON(t *testing.T) {
 		t.Fatalf("missing openapi field: %v", spec)
 	}
 	paths, _ := spec["paths"].(map[string]any)
-	if _, ok := paths["/send"]; !ok {
-		t.Fatalf("missing /send path: %v", paths)
+	if _, ok := paths["/send-message"]; !ok {
+		t.Fatalf("missing /send-message path: %v", paths)
 	}
 }
 
@@ -195,6 +196,15 @@ func TestOpenAPIDocumentsEveryRoute(t *testing.T) {
 			if method == http.MethodOptions || method == http.MethodHead {
 				continue
 			}
+			// GET / is the human console page and the /openapi.* routes serve
+			// the document itself; none of them are API surface, so they are
+			// deliberately absent from the OpenAPI document.
+			if method == http.MethodGet {
+				p := normalize(rt.Pattern)
+				if p == "/" || p == "/openapi.json" || p == "/openapi.yaml" {
+					continue
+				}
+			}
 			routed[method+" "+normalize(rt.Pattern)] = true
 			if !documented[method+" "+normalize(rt.Pattern)] {
 				t.Errorf("route %s %s is served but not documented in the OpenAPI spec", method, rt.Pattern)
@@ -208,10 +218,10 @@ func TestOpenAPIDocumentsEveryRoute(t *testing.T) {
 	}
 }
 
-func TestDocsPage(t *testing.T) {
+func TestConsolePage(t *testing.T) {
 	s := NewServer(&fakeSender{}, "v9")
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/console", nil)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	s.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d", rec.Code)
@@ -220,7 +230,7 @@ func TestDocsPage(t *testing.T) {
 		t.Fatalf("want html content type, got %q", ct)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"/send", "/openapi.json"} {
+	for _, want := range []string{"/send-message", "/openapi.json"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("docs missing %q", want)
 		}

@@ -23,7 +23,7 @@ type sendOutcome struct {
 // back. It is a var so tests can shorten it.
 var sendWaitTimeout = 10 * time.Second
 
-// startWebhook starts the localhost /send server. Failures are logged and
+// startWebhook starts the localhost /send-message server. Failures are logged and
 // swallowed: the desktop app must keep running even if the port is busy.
 func (a *App) startWebhook() {
 	if a.configStore == nil {
@@ -44,7 +44,7 @@ func (a *App) startWebhook() {
 	a.mu.Unlock()
 }
 
-// stopWebhook gracefully stops the localhost /send server, if running.
+// stopWebhook gracefully stops the localhost /send-message server, if running.
 func (a *App) stopWebhook() {
 	a.mu.Lock()
 	srv := a.webhookServer

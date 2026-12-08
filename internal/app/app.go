@@ -84,7 +84,7 @@ type App struct {
 	// Alt+/), so no session ever observes a payload older than the store.
 	broadcastMu sync.Mutex
 
-	// Local webhook (/send) state. pendingSends correlates an HTTP request
+	// Local webhook (/send-message) state. pendingSends correlates an HTTP request
 	// with the page's send-result reply; sendLocks serialize sends per account
 	// so two automations cannot type into the same session at once.
 	webhookServer  *webhook.Server

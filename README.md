@@ -81,17 +81,17 @@ Wassap Desktop can blur sensitive WhatsApp content until you hover it — names,
 
 Wassap Desktop ships a localhost-only webhook so local automation can send a message through the app's already-logged-in WhatsApp Web session.
 
-- Endpoint: `POST http://127.0.0.1:<port>/send`
+- Endpoint: `POST http://127.0.0.1:<port>/send-message`
 - Default port: `17890`. Change it with `httpPort` in `~/.local/config/wassap-desktop/config.json`.
 - Body: `{ "account": "<account-id>", "to": "+6281234567890", "text": "hello" }`. All three fields are required; `GET /accounts` lists the account ids.
 
 ```bash
-curl -X POST http://127.0.0.1:17890/send \
+curl -X POST http://127.0.0.1:17890/send-message \
   -H 'Content-Type: application/json' \
   -d '{ "account": "account-a", "to": "+6281234567890", "text": "hello from webhook" }'
 ```
 
-The target account's session must already be open in the app. The webhook waits up to ~10 seconds for WhatsApp Web to confirm the send and returns JSON (`ok`, `account`, `to`, `sentAt`); failures map to `400` (bad request), `404` (unknown account), `503` (session not open), `504` (timeout), or `502` (page reported a send failure). `GET /` is a health check; `GET /openapi.json` (also `/openapi.yaml`) serves the OpenAPI spec and `GET /console` is a small try-it page.
+The target account's session must already be open in the app. The webhook waits up to ~10 seconds for WhatsApp Web to confirm the send and returns JSON (`ok`, `account`, `to`, `sentAt`); failures map to `400` (bad request), `404` (unknown account), `503` (session not open), `504` (timeout), or `502` (page reported a send failure). The console try-it page is served at `/`; `GET /health` is a health check and `GET /openapi.json` (also `/openapi.yaml`) serves the OpenAPI spec.
 
 ## Credits
 

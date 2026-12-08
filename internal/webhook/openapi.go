@@ -45,7 +45,7 @@ func (s *Server) openAPISpecJSON() ([]byte, error) {
 		},
 		"servers": []any{map[string]any{"url": "/", "description": "This Wassap Desktop process"}},
 		"paths": map[string]any{
-			"/": map[string]any{
+			"/health": map[string]any{
 				"get": map[string]any{
 					"summary":     "Health check",
 					"operationId": "health",
@@ -57,8 +57,8 @@ func (s *Server) openAPISpecJSON() ([]byte, error) {
 			"/accounts": map[string]any{
 				"get": map[string]any{
 					"summary":     "List accounts",
-					"description": "Accounts that can be selected as the sender in POST /send.",
-					"operationId": "listAccounts",
+					"description": "Accounts that can be selected as the sender in POST /send-message.",
+					"operationId": "accounts",
 					"responses": map[string]any{
 						"200": map[string]any{
 							"description": "Configured accounts",
@@ -70,39 +70,11 @@ func (s *Server) openAPISpecJSON() ([]byte, error) {
 					},
 				},
 			},
-			"/openapi.json": map[string]any{
-				"get": map[string]any{
-					"summary":     "OpenAPI description (JSON)",
-					"operationId": "openapiJSON",
-					"responses": map[string]any{
-						"200": map[string]any{"description": "The OpenAPI 3.1 document"},
-					},
-				},
-			},
-			"/openapi.yaml": map[string]any{
-				"get": map[string]any{
-					"summary":     "OpenAPI description (YAML)",
-					"description": "Same bytes as /openapi.json; JSON is valid YAML 1.2.",
-					"operationId": "openapiYAML",
-					"responses": map[string]any{
-						"200": map[string]any{"description": "The OpenAPI 3.1 document"},
-					},
-				},
-			},
-			"/console": map[string]any{
-				"get": map[string]any{
-					"summary":     "Self-contained try-it page",
-					"operationId": "docs",
-					"responses": map[string]any{
-						"200": map[string]any{"description": "HTML page"},
-					},
-				},
-			},
-			"/send": map[string]any{
+			"/send-message": map[string]any{
 				"post": map[string]any{
 					"summary":     "Send a WhatsApp message",
 					"description": "Opens the chat for `to` in the selected account's live WhatsApp Web session, types `text`, clicks Send, and waits for the page to confirm (up to ~10s).",
-					"operationId": "sendMessage",
+					"operationId": "send-message",
 					"requestBody": map[string]any{
 						"required": true,
 						"content": map[string]any{
@@ -168,31 +140,51 @@ func (s *Server) openAPISpecJSON() ([]byte, error) {
 	return json.MarshalIndent(spec, "", "  ")
 }
 
-// handleDocs serves a tiny self-contained try-it page (no CDN, works offline
-// against the same localhost server).
-func (s *Server) handleDocs(w http.ResponseWriter, r *http.Request) {
+// handleConsole serves the try-it console at the server root: a tiny
+// self-contained page (no CDN, works offline). It is deliberately not part of
+// the OpenAPI document - it is the human UI, not the API.
+func (s *Server) handleConsole(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(docsHTML))
+	_, _ = w.Write([]byte(consoleHTML))
 }
 
-const docsHTML = `<!doctype html>
+const consoleHTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wassap Desktop Local Webhook</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#111}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;line-height:1.5;color:#111}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:220px;flex:none;border-right:1px solid #e5e7eb;background:#fafafa;padding:1rem}
+.brand{font-weight:700;margin-bottom:1rem}
+.nav-item{display:block;padding:.5rem .75rem;border-radius:.375rem;color:#111;text-decoration:none;margin-bottom:.25rem}
+.nav-item.active{background:#111827;color:#fff}
+main{flex:1;padding:2rem;max-width:760px}
 code,pre{background:#f3f4f6;border-radius:.375rem}code{padding:.1rem .3rem}pre{padding:1rem;overflow:auto}
 label{display:block;margin-top:.75rem;font-weight:600}input,select,textarea{width:100%;padding:.5rem;margin-top:.25rem;border:1px solid #d1d5db;border-radius:.375rem}
 button{margin-top:1rem;padding:.5rem 1rem;border:0;border-radius:.375rem;background:#111827;color:#fff;cursor:pointer}
+@media (max-width:640px){.layout{display:block}.sidebar{width:auto;border-right:0;border-bottom:1px solid #e5e7eb}}
 </style></head><body>
-<h1>Wassap Desktop Local Webhook</h1>
-<p>Send a message through the already-open WhatsApp Web session. Spec: <a href="/openapi.json">/openapi.json</a>.</p>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand">Wassap Webhook</div>
+<nav>
+<a class="nav-item active" href="#send" data-view="send">Send Message</a>
+<a class="nav-item" href="/openapi.json" target="_blank" rel="noopener">OpenAPI Spec</a>
+</nav>
+</aside>
+<main>
+<h1>Send Message</h1>
+<p>Send a message through the already-open WhatsApp Web session.</p>
 <form id="f">
 <label>Account<select id="account" required><option value="" disabled selected>Loading accounts...</option></select></label>
 <label>To (phone with country code)<input id="to" required placeholder="+6281234567890"></label>
 <label>Text<textarea id="text" rows="4" required></textarea></label>
-<button type="submit">Send via POST /send</button>
+<button type="submit">Send via POST /send-message</button>
 </form>
 <pre id="out">Response will appear here.</pre>
+</main>
+</div>
 <script>
 async function loadAccounts() {
   var sel = document.getElementById('account');
@@ -227,7 +219,7 @@ document.getElementById('f').addEventListener('submit', async function (e) {
   };
   out.textContent = 'Sending...';
   try {
-    var r = await fetch('/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    var r = await fetch('/send-message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     out.textContent = r.status + ' ' + (await r.text());
   } catch (err) { out.textContent = String(err); }
 });

@@ -1,8 +1,8 @@
-# Webhook /send — Implementation Plan
+# Webhook /send-message — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Let local automation send a WhatsApp message through an already-open account session via a localhost `POST /send`.
+**Goal:** Let local automation send a WhatsApp message through an already-open account session via a localhost `POST /send-message`.
 
 **Architecture:** `internal/webhook` owns the HTTP server, the exported `SendResult`, sentinel errors, and the injection script. `internal/app` implements `webhook.Sender` (`SendViaSession` plus the existing `GetActiveAccountID`) and holds `*webhook.Server`. The WebView2 host gains `EvalOne` for targeted evaluation and a `send-result` message hook. No `internal/webhook → internal/app` import edge exists.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-30-webhook-send-message-design.md`
 
-> **2026-12-07 sync note:** the shipped API differs from some step snippets below. The spec is authoritative. Actual names: `webhook.Result` (not `SendResult`), `Sender.SendMessage` (not `SendViaSession`), `webhook.NewServer` / `(*Server).Start` (not `New` / `Listen`), sentinels `ErrAccountNotFound`, `ErrSessionNotOpen`, `ErrSendTimeout`, `ErrSendFailed`, a 5-argument send-result hook with `chat`, and extra `GET /openapi.json`, `/openapi.yaml`, `/docs` routes backed by `openapi.go`.
+> **2026-12-07 sync note:** the shipped API differs from some step snippets below. The spec is authoritative. Actual names: `webhook.Result` (not `SendResult`), `Sender.SendMessage` (not `SendViaSession`), `webhook.NewServer` / `(*Server).Start` (not `New` / `Listen`), sentinels `ErrAccountNotFound`, `ErrSessionNotOpen`, `ErrSendTimeout`, `ErrSendFailed`, a 5-argument send-result hook with `chat`, and extra `GET /openapi.json`, `/openapi.yaml` routes backed by `openapi.go` (the console try-it page lives at `/` and is not in the OpenAPI document).
 
 ## Global Constraints
 
@@ -188,7 +188,7 @@ delete(a.pendingSends, reqID)
 
 **Files:** `internal/app/app.go`, `internal/webhook/webhook.go`, `docs/architecture.md`, `README.md`, `CHANGELOG.md`
 
-- [ ] **Step 1:** In `handleSend`, map with `errors.Is`: `ErrBadRequest`→400, `ErrAccountNotFound`→404, `ErrSessionClosed`→503, `ErrTimeout`→504. Write `SendResult` as JSON on success. `GET /` returns `{"ok":true,"service":"wassap-desktop-webhook","version":"<injected>"}`.
+- [ ] **Step 1:** In `handleSendMessage`, map with `errors.Is`: `ErrAccountNotFound`→404, `ErrSessionNotOpen`→503, `ErrSendTimeout`→504; page-reported `ok:false` → 502. Write `Result` as JSON on success. `GET /` returns `{"ok":true,"service":"wassap-desktop-webhook","version":"<injected>"}`.
 
 - [ ] **Step 2:** In `App.startup(ctx)` after the Wails context is set:
 
@@ -216,7 +216,7 @@ if err != nil { log.Printf("webhook: cannot read httpPort: %v", err) } else {
 - [ ] **Step 2:** Run:
 
 ```bash
-curl -X POST http://127.0.0.1:17890/send \
+curl -X POST http://127.0.0.1:17890/send-message \
   -H 'Content-Type: application/json' \
   -d '{ "to": "<your-phone>", "text": "test from webhook" }'
 ```

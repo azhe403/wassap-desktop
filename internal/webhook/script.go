@@ -83,11 +83,19 @@ const sendMessageJS = `
       } catch (e) {}
       var inserted = false;
       try { inserted = document.execCommand('insertText', false, value); } catch (e) {}
-      if (!inserted) { el.textContent = value; }
-      try {
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' }));
-      } catch (e) {
-        el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!inserted) {
+        // execCommand already fires the real beforeinput/input pair, so only
+        // the fallback dispatches its own. Dispatching an input event with
+        // data after a successful insert makes Lexical insert the text twice
+        // ("hidup jokowihidup jokowi").
+        el.textContent = value;
+        // No beforeinput with data here: the text is already in the DOM, and a
+        // data-carrying beforeinput makes Lexical insert it a second time.
+        try {
+          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+        } catch (e) {
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
       }
       return true;
     }
@@ -213,8 +221,11 @@ const sendMessageJS = `
         if (digits(phoneTextOf(cells[i])).indexOf(tail) >= 0) return cells[i];
       }
     }
-    // No number match: never guess. A blind click here is what sent a
-    // message to an unrelated chat.
+    // A single search result is unambiguous enough to open: a saved contact
+    // shows only its name, never the number. Opening is safe because the
+    // opened chat is verified by phone JID/header before anything is typed.
+    if (cells.length === 1) return cells[0];
+    // Several candidates and no number match: never guess.
     return null;
   }
   function rowDiag() {
@@ -233,38 +244,96 @@ const sendMessageJS = `
       || document.querySelector('header [title]');
     return h ? ((h.getAttribute && h.getAttribute('title')) || h.textContent || '').trim() : '';
   }
+  function chatJidDigits() {
+    // Message rows carry data-id="false_<phone>@c.us_<msgid>" in the open
+    // conversation. That phone is the chat's real identity - stronger than
+    // any visible title, which a saved contact replaces with a name.
+    // Scope to #main: without it, search-result rows would be read as if they
+    // were the open conversation's messages.
+    var root = document.querySelector('#main');
+    if (!root) return [];
+    var els = root.querySelectorAll('[data-id]');
+    var out = [];
+    for (var i = 0; i < els.length; i++) {
+      var v = els[i].getAttribute('data-id') || '';
+      var m = v.match(/(\d{6,})@(?:c\.us|s\.whatsapp\.net)/);
+      if (m && out.indexOf(m[1]) < 0) out.push(m[1]);
+    }
+    return out;
+  }
+  function fullClick(el) {
+    // Synthetic element.click() alone often does nothing on WhatsApp rows:
+    // their handlers listen to pointer/mouse events on the deepest element
+    // under the cursor. Dispatch the full sequence at the row's center.
+    if (!el) return false;
+    try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+    var r = el.getBoundingClientRect();
+    if (!r || !r.width || !r.height) return false;
+    var x = r.left + r.width / 2, y = r.top + r.height / 2;
+    var hit = document.elementFromPoint(x, y) || el;
+    var opts = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, button: 0, buttons: 1 };
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (type) {
+      try {
+        var ev = type.indexOf('pointer') === 0 ? new PointerEvent(type, opts) : new MouseEvent(type, opts);
+        hit.dispatchEvent(ev);
+      } catch (e) {}
+    });
+    try { hit.click(); } catch (e) {}
+    return true;
+  }
+  function keyEnter(el) {
+    if (!el) return;
+    try { el.focus(); } catch (e) {}
+    ['keydown', 'keypress', 'keyup'].forEach(function (type) {
+      try {
+        el.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+      } catch (e) {}
+    });
+  }
   function clickRow(cell) {
     if (!cell) return;
-    // WhatsApp's row handler lives on a row-level interactive element; the
-    // phone-number span inside it has no handler, so never click that first.
-    var target = cell.querySelector('[role="button"]')
-      || cell.querySelector('[tabindex="-1"], [tabindex="0"]')
-      || cell.querySelector('[data-testid="cell-frame-container"]')
-      || cell;
-    try { target.click(); } catch (e) {}
+    // Try the row-level interactive elements first, then the row itself; each
+    // attempt is a full pointer sequence, not a bare click().
+    var targets = [];
+    var innerBtn = cell.querySelector('[role="button"]');
+    if (innerBtn) targets.push(innerBtn);
+    var ti = cell.querySelector('[tabindex]');
+    if (ti) targets.push(ti);
+    targets.push(cell);
+    for (var i = 0; i < targets.length; i++) {
+      if (fullClick(targets[i])) return;
+    }
   }
   function findComposeInput() {
-    // Spec-declared selector first, then the current WhatsApp editors.
-    return document.querySelector('[data-testid="chat-footer-compose-input"] [contenteditable="true"]')
-      || document.querySelector('[data-testid="chat-footer-compose-input"]')
-      || document.querySelector('div[contenteditable="true"][data-lexical-editor="true"]')
-      || document.querySelector('[data-lexical-editor="true"][contenteditable="true"]')
-      || document.querySelector('[data-lexical-editor="true"]')
-      || document.querySelector('div[class*="lexical-rich-text-input"] [contenteditable="true"]')
-      || document.querySelector('div[class*="lexical-rich-text-input"]')
-      || document.querySelector('[role="textbox"][aria-label*="Type a message"]')
-      || document.querySelector('footer [data-lexical-editor="true"]')
-      || document.querySelector('footer div[contenteditable="true"]')
-      || document.querySelector('[data-testid="compose-box"]')
-      || document.querySelector('div[contenteditable="true"][data-tab="10"]')
+    // Scope to the conversation area: the search box can itself be a lexical
+    // editor, and typing the message there instead of the composer is exactly
+    // the kind of "random" failure where the send button never appears.
+    // No #main means no conversation is open - fail instead of typing into the
+    // search box.
+    var main = document.querySelector('#main');
+    if (!main) return null;
+    return main.querySelector('[data-testid="chat-footer-compose-input"] [contenteditable="true"]')
+      || main.querySelector('[data-testid="chat-footer-compose-input"]')
+      || main.querySelector('footer div[contenteditable="true"][data-lexical-editor="true"]')
+      || main.querySelector('footer [data-lexical-editor="true"]')
+      || main.querySelector('footer div[contenteditable="true"]')
+      || main.querySelector('div[contenteditable="true"][data-lexical-editor="true"]')
+      || main.querySelector('div[class*="lexical-rich-text-input"] [contenteditable="true"]')
+      || main.querySelector('[role="textbox"][aria-label*="Type a message"]')
+      || main.querySelector('[data-testid="compose-box"]')
+      || main.querySelector('div[contenteditable="true"][data-tab="10"]')
       || null;
   }
   function findSendButton() {
     var b = document.querySelector('button[aria-label="Send"]')
+      || document.querySelector('button[title="Send"]')
+      || document.querySelector('[data-testid="send"]')
       || document.querySelector('[data-testid="icon-btn-send-msg"]')
       || document.querySelector('[data-testid="send-btn"]');
     if (b) return b;
-    var icon = document.querySelector('span[data-icon="send"]');
+    var icon = document.querySelector('span[data-icon="send"]')
+      || document.querySelector('span[data-icon="wds-ic-send-filled"]')
+      || document.querySelector('[data-icon*="send"]');
     if (icon) {
       return (icon.closest && (icon.closest('button') || icon.closest('[role="button"]'))) || icon.parentElement;
     }
@@ -311,6 +380,9 @@ const sendMessageJS = `
   }
   async function main() {
     try {
+      // Every guard below compares digit strings with indexOf; indexOf("")
+      // always matches, so a digit-free target must fail here, loudly.
+      if (!digits(REQ.to)) { post(false, 'to has no digits: ' + REQ.to); return; }
       var search = await waitFor(findSearchInput, 8000, 300);
       if (!search) { post(false, 'search input not found'); return; }
       // Click first: on some WhatsApp versions the search box only becomes an
@@ -350,20 +422,36 @@ const sendMessageJS = `
         clickRow(attempt === 0 ? row : findResultRow());
         input = await waitFor(findComposeInput, 3000, 250);
       }
+      if (!input) {
+        // Last resort: Enter in the search box opens the single result.
+        keyEnter(findSearchInput());
+        input = await waitFor(findComposeInput, 3000, 250);
+      }
       if (!input) { post(false, 'message input not found (url=' + location.pathname + ', title=' + document.title + ', ' + pageDiag() + ')'); return; }
       // Verify the opened conversation actually is the target before typing.
-      // A number in the header must match; a name-only header must agree with
-      // the row that was clicked (or the row itself carried the number).
+      // Strongest evidence first: the phone JID on the conversation's message
+      // rows. A saved contact hides the number behind a name in the header, so
+      // a header-only check would call the wrong chat "fine".
       var hdr = headerText();
       var hdrDigits = digits(hdr);
       var targetDigits = digits(REQ.to);
       var targetTail = targetDigits.length > 9 ? targetDigits.slice(-9) : targetDigits;
       var rowDigits = digits(rowTitle);
+      var jids = chatJidDigits();
+      var jidMatch = false;
+      for (var ji = 0; ji < jids.length; ji++) {
+        if (jids[ji].indexOf(targetDigits) >= 0 || jids[ji].indexOf(targetTail) >= 0) { jidMatch = true; break; }
+      }
       var mismatch = false;
       var why = '';
-      if (!hdr) {
+      if (jidMatch) {
+        // Strongest positive signal: the conversation's own message JIDs
+        // carry the target number. A JID non-match is NOT authoritative - a
+        // quoted or forwarded message can bring a foreign JID into the chat -
+        // so it only matters when the header cannot vouch for the chat.
+      } else if (!hdr) {
         mismatch = true;
-        why = 'header empty';
+        why = jids.length ? 'chat jid differs and header empty: ' + jids.slice(0, 3).join(',') : 'header empty';
       } else if (hdrDigits) {
         if (targetDigits && hdrDigits.indexOf(targetDigits) < 0 && hdrDigits.indexOf(targetTail) < 0) {
           mismatch = true;
@@ -382,14 +470,39 @@ const sendMessageJS = `
       }
       typeInto(input, REQ.text);
       await sleep(300);
-      var sendBtn = await waitFor(findSendButton, 3000, 200);
-      if (!sendBtn) { post(false, 'send button not found'); return; }
-      sendBtn.click();
+      var wrote = readInput(input);
+      if (!wrote.trim()) {
+        // The editor ignored the first input event; one retry, then fail
+        // loudly instead of searching for a send button that will never show.
+        typeInto(input, REQ.text);
+        await sleep(300);
+        wrote = readInput(input);
+      }
+      if (!wrote.trim()) { post(false, 'text not applied to composer'); return; }
+      var sendBtn = await waitFor(findSendButton, 2500, 200);
+      if (sendBtn) {
+        sendBtn.click();
+      } else {
+        // No send button rendered: Enter is WhatsApp's other send path.
+        keyEnter(input);
+      }
       var cleared = false;
+      var clearedAt = 0;
       while (Date.now() < DEADLINE) {
         var inp = findComposeInput();
-        if (inp && !(inp.textContent || '').trim()) cleared = true;
+        if (inp && !(inp.textContent || '').trim()) {
+          if (!cleared) { cleared = true; clearedAt = Date.now(); }
+        } else if (inp) {
+          // Composer refilled (WhatsApp restored the draft after a failed
+          // send): restart the 3 s window instead of latching a stale success.
+          cleared = false;
+          clearedAt = 0;
+        }
         if (cleared && sentConfirmed()) { post(true, ''); return; }
+        // Left the composer: WhatsApp took the message. The checkmark may lag
+        // (or never render); report success with the caveat instead of a 502
+        // that would make automation resend and duplicate the message.
+        if (cleared && Date.now() - clearedAt > 3000) { post(true, 'checkmark not observed'); return; }
         await sleep(400);
       }
       post(false, 'sent confirmation not observed (composer cleared=' + cleared + ')');

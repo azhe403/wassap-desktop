@@ -32,7 +32,7 @@ var (
 	ErrSendFailed      = errors.New("webhook: send failed")
 )
 
-// SendRequest is the POST /send body.
+// SendRequest is the POST /send-message body.
 type SendRequest struct {
 	Account string `json:"account,omitempty"`
 	To      string `json:"to"`
@@ -89,13 +89,12 @@ func NewServer(sender Sender, version string) *Server {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	s := &Server{sender: sender, version: version, router: r}
-	r.Get("/", s.handleHealth)
+	r.Get("/", s.handleConsole)
+	r.Get("/health", s.handleHealth)
 	r.Get("/accounts", s.handleAccounts)
 	r.Get("/openapi.json", s.handleOpenAPIJSON)
 	r.Get("/openapi.yaml", s.handleOpenAPIYAML)
-	r.Get("/console", s.handleDocs)
-	r.Get("/console/", s.handleDocs)
-	r.Post("/send", s.handleSend)
+	r.Post("/send-message", s.handleSendMessage)
 	return s
 }
 
@@ -136,7 +135,7 @@ func (s *Server) Start(port int) error {
 			log.Printf("webhook: serve %s: %v", addr, err)
 		}
 	}()
-	log.Printf("webhook: listening on http://%s/send", addr)
+	log.Printf("webhook: listening on http://%s/send-message", addr)
 	return nil
 }
 
@@ -174,7 +173,7 @@ func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, accounts)
 }
 
-func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	var req SendRequest
 	dec := json.NewDecoder(r.Body)
 	if err := dec.Decode(&req); err != nil {
@@ -187,8 +186,11 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, Result{OK: false, Error: "account is required"})
 		return
 	}
-	if req.To == "" {
-		writeJSON(w, http.StatusBadRequest, Result{OK: false, Error: "to is required"})
+	// A phone number must carry at least one digit: the page-side guards compare
+	// digit strings with indexOf, and indexOf("") always matches, so a
+	// digit-free "to" would silently disable every verification check.
+	if req.To == "" || !strings.ContainsAny(req.To, "0123456789") {
+		writeJSON(w, http.StatusBadRequest, Result{OK: false, Error: "to is required and must contain digits"})
 		return
 	}
 	if strings.TrimSpace(req.Text) == "" {
