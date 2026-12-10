@@ -168,6 +168,7 @@ func main() {
 
 	err = wails.Run(&options.App{
 		Title:            title,
+		Frameless:        true,
 		Width:            width,
 		Height:           height,
 		MinWidth:         480,

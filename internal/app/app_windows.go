@@ -21,6 +21,19 @@ import (
 // sidebarWidthPx must match the frontend's --sidebar-width CSS value.
 const sidebarWidthPx = 68
 
+// titleBarHeightPx must match the frontend's --titlebar-height CSS value.
+const titleBarHeightPx = 36
+
+// titleBarHeightPhysical converts the CSS-pixel title bar height to the
+// physical pixels Win32 child-window geometry uses. Unknown DPI falls back to
+// 96 (100%).
+func titleBarHeightPhysical(dpi uint32) int {
+	if dpi == 0 {
+		dpi = 96
+	}
+	return (titleBarHeightPx*int(dpi) + 48) / 96
+}
+
 var (
 	u32                 = syscall.NewLazyDLL("user32.dll")
 	procEnumWindows     = u32.NewProc("EnumWindows")
@@ -92,7 +105,8 @@ func (a *App) attachMainWindow() {
 			return
 		}
 		if h, ok := a.host.(*webview2.Host); ok {
-			h.SetParentWindow(hwnd, sidebarWidthPx)
+			dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
+			h.SetParentWindow(hwnd, sidebarWidthPx, titleBarHeightPhysical(uint32(dpi)))
 			log.Printf("webview2: attached main window handle %d", hwnd)
 		}
 
@@ -114,7 +128,8 @@ func (a *App) ensureMainWindow() {
 		return
 	}
 	if h, ok := a.host.(*webview2.Host); ok {
-		h.SetParentWindow(hwnd, sidebarWidthPx)
+		dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
+		h.SetParentWindow(hwnd, sidebarWidthPx, titleBarHeightPhysical(uint32(dpi)))
 		log.Printf("webview2: attached main window handle %d", hwnd)
 	}
 	a.retryTraySetup(hwnd)

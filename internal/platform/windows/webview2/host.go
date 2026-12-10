@@ -88,6 +88,9 @@ type Host struct {
 	ParentHWND uintptr
 	// SidebarWidth is the pixel width of the sidebar on the left.
 	SidebarWidth int
+	// ContentTop is the pixel height of the frontend title bar. Session
+	// windows start below it, exactly like they start right of SidebarWidth.
+	ContentTop int
 
 	// activeID is the profile whose session window is currently visible;
 	// every other open session stays alive but hidden behind it.
@@ -141,40 +144,53 @@ func (h *Host) ParentHandle() uintptr {
 	return h.ParentHWND
 }
 
-// SetParentWindow configures the parent window and sidebar offset, and attempts
-// to subclass the parent's native Win32 messages. The subclass has never been
-// installed successfully: SetWindowSubclass returns 0 (failure) and that error
-// path is unhandled, so this is effectively a no-op today — child resizing is
-// driven from the frontend's resize handler through App.NotifyWindowResize ->
-// Host.UpdateBounds -> ResizeChildren. Kept for the day the subclass is fixed,
-// at which point it would provide frame-accurate updates without JS.
-func (h *Host) SetParentWindow(hwnd uintptr, sidebarWidth int) {
+// SetParentWindow configures the parent window, sidebar offset and title bar
+// height, and attempts to subclass the parent's native Win32 messages. The
+// subclass has never been installed successfully: SetWindowSubclass returns 0
+// (failure) and that error path is unhandled, so this is effectively a no-op
+// today — child resizing is driven from the frontend's resize handler through
+// App.NotifyWindowResize -> Host.UpdateBounds -> ResizeChildren. Kept for the
+// day the subclass is fixed, at which point it would provide frame-accurate
+// updates without JS.
+func (h *Host) SetParentWindow(hwnd uintptr, sidebarWidth, contentTop int) {
 	h.mu.Lock()
 	h.ParentHWND = hwnd
 	h.SidebarWidth = sidebarWidth
+	h.ContentTop = contentTop
 	h.mu.Unlock()
 
 	SubclassParentWindow(hwnd, h)
+}
+
+// childRect returns the client-area rectangle for an embedded session window:
+// right of the sidebar and below the frontend title bar. Values are physical
+// pixels, matching GetClientRect. Sizes clamp to zero so a window smaller than
+// the chrome never produces inverted rectangles.
+func childRect(parentWidth, parentHeight, sidebarWidth, contentTop int) (x, y, w, h int) {
+	x = sidebarWidth
+	y = contentTop
+	w = parentWidth - sidebarWidth
+	h = parentHeight - contentTop
+	if w < 0 {
+		w = 0
+	}
+	if h < 0 {
+		h = 0
+	}
+	return x, y, w, h
 }
 
 // ResizeChildren immediately resizes every child window to match the parent window's client dimensions.
 func (h *Host) ResizeChildren(parentWidth, parentHeight int) {
 	h.mu.Lock()
 	sidebarWidth := h.SidebarWidth
+	contentTop := h.ContentTop
 	h.mu.Unlock()
 
-	w := parentWidth - sidebarWidth
-	curH := parentHeight
-	if w < 0 {
-		w = 0
-	}
-	if curH < 0 {
-		curH = 0
-	}
-
+	x, y, w, hgt := childRect(parentWidth, parentHeight, sidebarWidth, contentTop)
 	for s := range h.sessionsSnapshot() {
 		if s.hwnd != 0 {
-			moveWindow(s.hwnd, sidebarWidth, 0, w, curH)
+			moveWindow(s.hwnd, x, y, w, hgt)
 		}
 	}
 }
@@ -797,25 +813,19 @@ func (s *Session) run() {
 		// Set Wails window as native parent
 		procSetParent.Call(hwnd, s.host.ParentHWND)
 
-		// Reposition child in client coordinates of parent (x = 68, y = 0)
+		// Reposition child in client coordinates of parent, right of the
+		// sidebar and below the frontend title bar.
 		var clientRect struct {
 			Left, Top, Right, Bottom int32
 		}
 		procGetClientRect.Call(s.host.ParentHWND, uintptr(unsafe.Pointer(&clientRect)))
-		w := int(clientRect.Right) - s.host.SidebarWidth
-		h := int(clientRect.Bottom)
-		if w < 0 {
-			w = 0
-		}
-		if h < 0 {
-			h = 0
-		}
-		moveWindow(hwnd, s.host.SidebarWidth, 0, w, h)
+		x, y, w, hgt := childRect(int(clientRect.Right), int(clientRect.Bottom), s.host.SidebarWidth, s.host.ContentTop)
+		moveWindow(hwnd, x, y, w, hgt)
 		if s.chromium != nil {
 			s.chromium.Resize()
 		}
-		log.Printf("webview2: successfully re-parented %s (hwnd=%d) as WS_CHILD of %d at pos=(%d,0) size=%dx%d",
-			s.profile, hwnd, s.host.ParentHWND, s.host.SidebarWidth, w, h)
+		log.Printf("webview2: successfully re-parented %s (hwnd=%d) as WS_CHILD of %d at pos=(%d,%d) size=%dx%d",
+			s.profile, hwnd, s.host.ParentHWND, x, y, w, hgt)
 	}
 
 	s.messageLoop()

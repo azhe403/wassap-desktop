@@ -6,6 +6,7 @@ import { renderSidebar, renderEmptyState } from './components/sidebar.js';
 import { showAddAccountModal, showRenameModal, showConfirmModal } from './components/modal.js';
 import { renderSettingsPage, updateSettingsStatusRow, updatePrivacyBlurControls } from './components/settings-page.js';
 import { renderProfilesPage, updateProfilesUsage } from './components/profiles-page.js';
+import { renderTitleBar, updateTitleBar } from './components/titlebar.js';
 import { fetchAvatars } from './utils/avatar-image.js';
 
 // Access Wails backend bindings
@@ -14,19 +15,26 @@ const getApp = () => window.go && window.go.app && window.go.app.App;
 // App root containers
 const app = document.querySelector('#app');
 app.innerHTML = `
-    <div id="sidebar-container"></div>
-    <main id="content-container" class="content-container">
-        <div id="content-view" class="empty-state-view">
-            <div class="mini-spinner" style="width: 32px; height: 32px;"></div>
-            <p style="margin-top: 16px; color: var(--text-secondary);">Loading Wassap Desktop...</p>
-        </div>
-    </main>
+    <div id="titlebar-container"></div>
+    <div id="app-body">
+        <div id="sidebar-container"></div>
+        <main id="content-container" class="content-container">
+            <div id="content-view" class="empty-state-view">
+                <div class="mini-spinner" style="width: 32px; height: 32px;"></div>
+                <p style="margin-top: 16px; color: var(--text-secondary);">Loading Wassap Desktop...</p>
+            </div>
+        </main>
+    </div>
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 `;
 
 const sidebarContainer = document.querySelector('#sidebar-container');
 const contentView = document.querySelector('#content-view');
 const toastContainer = document.querySelector('#toast-container');
+
+// The title bar is static chrome: render it once and update it in place when
+// the Close to Tray preference changes.
+renderTitleBar(document.querySelector('#titlebar-container'), { closeToTray: state.closeToTray });
 
 /**
  * Toast notifications
@@ -377,6 +385,8 @@ async function handleCloseToTrayChange(enabled) {
     if (api && api.SetCloseToTray) {
         try {
             await api.SetCloseToTray(enabled);
+            state.closeToTray = enabled;
+            updateTitleBar(enabled);
             showToast(
                 enabled ? 'Close to tray enabled' : 'Close to tray disabled',
                 'success'
@@ -602,6 +612,12 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     const goApp = window.go && window.go.app && window.go.app.App;
+    if (goApp && goApp.GetCloseToTray) {
+        goApp.GetCloseToTray().then((v) => {
+            state.closeToTray = !!v;
+            updateTitleBar(state.closeToTray);
+        }).catch(() => {});
+    }
     if (goApp && goApp.GetPrivacyBlurSettings) {
         goApp.GetPrivacyBlurSettings().then((s) => {
             state.privacyBlur = s;

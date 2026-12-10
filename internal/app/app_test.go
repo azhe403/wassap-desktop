@@ -41,6 +41,20 @@ func TestAppHandler_Pecut2ServesAssets(t *testing.T) {
 	}
 }
 
+// ExitApp is the title bar's power control: it must force a real quit even
+// when Close to Tray is on, without pre-marking the app as quitting (that
+// happens later, in onBeforeClose).
+func TestExitAppForcesQuitDespiteCloseToTray(t *testing.T) {
+	a := &App{closeToTray: true}
+	a.ExitApp()
+	if !a.forceQuit {
+		t.Fatal("ExitApp must set forceQuit so onBeforeClose skips hide-to-tray")
+	}
+	if a.quitting {
+		t.Fatal("ExitApp must not mark the app quitting before onBeforeClose runs")
+	}
+}
+
 func TestApp_OpenAndCloseAccount(t *testing.T) {
 	dirs := appdirs.Under(t.TempDir())
 	app := New(dirs, false, VersionInfo{})

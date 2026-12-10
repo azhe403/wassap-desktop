@@ -1,5 +1,6 @@
 :root {
     --sidebar-width: 68px;
+    --titlebar-height: 36px; /* must match titleBarHeightPx in internal/app/app_windows.go */
     --bg-sidebar: #111b21;
     --bg-sidebar-hover: #202c33;
     --bg-main: #0b141a;
@@ -38,6 +39,7 @@ html, body {
 
 #app {
     display: flex;
+    flex-direction: column;
     width: 100vw;
     height: 100vh;
 }
@@ -48,7 +50,7 @@ html, body {
 
 .app-sidebar {
     width: var(--sidebar-width);
-    height: 100vh;
+    height: 100%;
     background-color: var(--bg-sidebar);
     border-right: 1px solid var(--border-color);
     display: flex;
@@ -307,7 +309,7 @@ html, body {
 
 .content-container {
     flex: 1;
-    height: 100vh;
+    height: 100%;
     background-color: var(--bg-main);
     display: flex;
     flex-direction: column;
@@ -1396,4 +1398,88 @@ html, body {
 
 .toast.success {
     border-left: 4px solid var(--accent-active);
+}
+
+/* ==========================================================================
+   Custom Title Bar
+   ========================================================================== */
+
+#app-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+#titlebar {
+    height: var(--titlebar-height);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    --wails-draggable: drag;
+    z-index: 60;
+}
+
+.titlebar-title {
+    padding-left: 14px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+}
+
+/* The drag property inherits: controls must opt out or clicks would drag. */
+.titlebar-controls {
+    display: flex;
+    height: 100%;
+    --wails-draggable: no-drag;
+}
+
+.titlebar-btn {
+    width: 46px;
+    height: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    outline: none;
+}
+
+.titlebar-btn:hover {
+    background-color: var(--bg-sidebar-hover);
+    color: var(--text-primary);
+}
+
+.titlebar-btn:focus-visible {
+    outline: 1px solid var(--accent-emerald);
+    outline-offset: -2px;
+}
+
+.titlebar-btn-close:hover {
+    background-color: #e81123;
+    color: #fff;
+}
+
+.titlebar-btn-exit:hover {
+    background-color: rgba(234, 67, 53, 0.18);
+    color: var(--danger-red);
+}
+
+.titlebar-btn.hidden {
+    display: none;
+}
+
+.titlebar-btn .icon-restore {
+    display: none;
+}
+
+.titlebar-btn.is-maximised .icon-max {
+    display: none;
+}
+
+.titlebar-btn.is-maximised .icon-restore {
+    display: block;
 }

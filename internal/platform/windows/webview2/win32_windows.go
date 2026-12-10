@@ -213,10 +213,12 @@ func (s *Session) createWindow() (uintptr, error) {
 		borderX := int(parentScreenRect.Right-parentScreenRect.Left-clientRect.Right) / 2
 		titleY := int(parentScreenRect.Bottom-parentScreenRect.Top-clientRect.Bottom) - borderX
 
+		// The session starts below the frontend title bar as well.
+		contentTop := s.host.ContentTop
 		x = int(parentScreenRect.Left) + borderX + s.host.SidebarWidth
-		y = int(parentScreenRect.Top) + titleY
+		y = int(parentScreenRect.Top) + titleY + contentTop
 		w = int(clientRect.Right) - s.host.SidebarWidth
-		h = int(clientRect.Bottom)
+		h = int(clientRect.Bottom) - contentTop
 		if w <= 0 {
 			// The parent window has not been laid out yet; start with a sane size.
 			w = 1000

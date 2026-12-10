@@ -17,4 +17,5 @@ export const state = {
     currentView: 'account', // 'account' | 'settings' | 'profiles'
     updateBadge: false, // true when an update is available (or downloaded) and not dismissed
     privacyBlur: null, // effective privacy blur settings; null until loaded
+    closeToTray: false, // persisted preference; drives the title bar's exit control
 };

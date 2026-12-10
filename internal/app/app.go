@@ -694,6 +694,13 @@ func (a *App) quitApp() {
 	}
 }
 
+// ExitApp fully exits the application: the title bar's power control calls it
+// so a close-to-tray user still has a way to really quit. It reuses the tray
+// Quit path (forceQuit makes onBeforeClose skip the hide-to-tray branch).
+func (a *App) ExitApp() {
+	a.quitApp()
+}
+
 // showFromBackground brings the main window back to the foreground and
 // restores the active session's visibility. It is used by the tray "Open"
 // action and when a second instance of the application is launched while a
