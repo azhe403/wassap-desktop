@@ -69,9 +69,22 @@ func (a *App) attachMainWindow() {}
 
 func (a *App) ensureMainWindow() {}
 
+// syncChromeMetrics is a no-op off Windows: there is no embedded WebView2
+// chrome to re-measure.
+func (a *App) syncChromeMetrics() {}
+
 // wirePlatformNotifications is a no-op off Windows; notifications are a
 // WebView2 feature.
 func (a *App) wirePlatformNotifications() {}
 
 // platformBringToFront is a no-op off Windows.
 func (a *App) platformBringToFront() {}
+
+// OpenConsoleWindow is unsupported off Windows; the REST API console window is
+// a WebView2 feature.
+func (a *App) OpenConsoleWindow() error {
+	return errors.New("REST API console window is not supported on this platform")
+}
+
+// closeConsoleWindow is a no-op off Windows.
+func (a *App) closeConsoleWindow() {}

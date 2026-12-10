@@ -209,7 +209,14 @@ const sendMessageJS = `
   function findResultRow() {
     var phoneDigits = digits(REQ.to);
     var tail = phoneDigits.length > 9 ? phoneDigits.slice(-9) : phoneDigits;
-    var cells = visibleCells().filter(function (el) { return sectionOf(el) !== 'messages'; });
+    // Chats first: a Contacts row opens the contact info drawer, not a chat.
+    function rank(el) {
+      var sec = sectionOf(el);
+      return sec === 'chats' ? 0 : (sec === 'contacts' ? 1 : 2);
+    }
+    var cells = visibleCells()
+      .filter(function (el) { return sectionOf(el) !== 'messages'; })
+      .sort(function (a, b) { return rank(a) - rank(b); });
     var i;
     if (phoneDigits) {
       for (i = 0; i < cells.length; i++) {
@@ -289,6 +296,29 @@ const sendMessageJS = `
         el.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
       } catch (e) {}
     });
+  }
+  function keyEscape(el) {
+    var target = el || document.body;
+    ['keydown', 'keyup'].forEach(function (type) {
+      try {
+        target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true }));
+      } catch (e) {}
+    });
+  }
+  function contactInfoDrawer() {
+    return document.querySelector('[data-testid="contact-info-drawer"]')
+      || document.querySelector('[data-testid="chat-info-drawer"]')
+      || document.querySelector('[data-testid="drawer-right"]');
+  }
+  function findMessageAction(root) {
+    if (!root) return null;
+    var cands = root.querySelectorAll('[data-testid*="message"], button, [role="button"]');
+    for (var i = 0; i < cands.length; i++) {
+      var el = cands[i];
+      var label = ((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('data-testid') || '')).toLowerCase();
+      if (label.indexOf('message') >= 0 || label.indexOf('chat') >= 0) return el;
+    }
+    return null;
   }
   function clickRow(cell) {
     if (!cell) return;
@@ -426,6 +456,23 @@ const sendMessageJS = `
         // Last resort: Enter in the search box opens the single result.
         keyEnter(findSearchInput());
         input = await waitFor(findComposeInput, 3000, 250);
+      }
+      if (!input) {
+        // A contact row opens the contact info drawer instead of a chat; use
+        // its Message action when there is one.
+        var drawer = contactInfoDrawer();
+        if (drawer) {
+          var msgAction = findMessageAction(drawer);
+          if (msgAction) {
+            fullClick(msgAction);
+            input = await waitFor(findComposeInput, 3000, 250);
+          }
+          if (!input) {
+            keyEscape(document.activeElement || document.body);
+            post(false, 'opened contact info instead of a chat for ' + REQ.to);
+            return;
+          }
+        }
       }
       if (!input) { post(false, 'message input not found (url=' + location.pathname + ', title=' + document.title + ', ' + pageDiag() + ')'); return; }
       // Verify the opened conversation actually is the target before typing.

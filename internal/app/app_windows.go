@@ -3,15 +3,18 @@
 package app
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
 
 	"wassap-desktop/internal/appdirs"
 	"wassap-desktop/internal/browser"
+	"wassap-desktop/internal/config"
 	"wassap-desktop/internal/platform/windows/oslock"
 	webview2 "wassap-desktop/internal/platform/windows/webview2"
 	"wassap-desktop/internal/platform/windows/webview2/inspector"
@@ -104,34 +107,65 @@ func (a *App) attachMainWindow() {
 			log.Printf("webview2: main window not found within 15s; sessions will open as top-level windows")
 			return
 		}
-		if h, ok := a.host.(*webview2.Host); ok {
-			dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
-			h.SetParentWindow(hwnd, sidebarWidthPx, titleBarHeightPhysical(uint32(dpi)))
-			log.Printf("webview2: attached main window handle %d", hwnd)
-		}
+		a.attachParent(hwnd)
 
 		a.tray.Setup(hwnd)
 	}()
 }
 
+// attachParent hands the main window to the host, deriving the title-bar
+// height from the window's current DPI.
+func (a *App) attachParent(hwnd uintptr) {
+	h, ok := a.host.(*webview2.Host)
+	if !ok {
+		return
+	}
+	dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
+	if dpi == 0 {
+		dpi = 96
+	}
+	h.SetParentWindow(hwnd, sidebarWidthPx, titleBarHeightPhysical(uint32(dpi)))
+	log.Printf("webview2: attached main window handle %d", hwnd)
+}
+
+// syncChromeMetrics re-samples the DPI after a resize. WM_DPICHANGED never
+// reaches our subclass (it is not installed), so a move to another-DPI monitor
+// is caught here and the child layout is re-attached with the new title-bar
+// height.
+func (a *App) syncChromeMetrics() {
+	h, ok := a.host.(*webview2.Host)
+	if !ok {
+		return
+	}
+	hwnd, _, contentTop := h.ParentLayout()
+	if hwnd == 0 {
+		return
+	}
+	dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
+	if dpi == 0 {
+		dpi = 96
+	}
+	if titleBarHeightPhysical(uint32(dpi)) != contentTop {
+		a.attachParent(hwnd)
+	}
+}
+
 // ensureMainWindow blocks until the parent is attached; called before opening a session.
 func (a *App) ensureMainWindow() {
-	if h, ok := a.host.(*webview2.Host); ok && h.ParentHWND != 0 {
-		// The window is attached but the tray may never have been registered
-		// (attachMainWindow's probe times out silently); give it a retry.
-		a.retryTraySetup(h.ParentHWND)
-		return
+	if h, ok := a.host.(*webview2.Host); ok {
+		if hwnd, _, _ := h.ParentLayout(); hwnd != 0 {
+			// The window is attached but the tray may never have been registered
+			// (attachMainWindow's probe times out silently); give it a retry.
+			a.retryTraySetup(hwnd)
+			return
+		}
 	}
 	hwnd := findMainWindowHWND(5 * time.Second)
 	if hwnd == 0 {
 		log.Printf("webview2: main window not found; opening session as top-level fallback")
 		return
 	}
-	if h, ok := a.host.(*webview2.Host); ok {
-		dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
-		h.SetParentWindow(hwnd, sidebarWidthPx, titleBarHeightPhysical(uint32(dpi)))
-		log.Printf("webview2: attached main window handle %d", hwnd)
-	}
+	a.attachParent(hwnd)
 	a.retryTraySetup(hwnd)
 }
 
@@ -164,4 +198,72 @@ func initPlatform(dirs appdirs.Dirs) (*browser.Manager, HostController, browser.
 	}
 	manager := browser.NewManager(deps)
 	return manager, host, insp
+}
+
+// consoleProfileID names the WebView2 profile behind the REST API console
+// window. It is a standalone top-level window, separate from the WhatsApp
+// account sessions.
+const consoleProfileID = browser.ProfileID("rest-api-console")
+
+var (
+	consoleMu      sync.Mutex
+	consoleHost    *webview2.Host
+	consoleOpening bool
+)
+
+// OpenConsoleWindow shows the REST API console in its own app window - a
+// separate top-level WebView2 window, not the system browser. Calling it again
+// while that window is open does nothing.
+func (a *App) OpenConsoleWindow() error {
+	port := config.DefaultHTTPPort
+	if a.configStore != nil {
+		if p, err := a.configStore.GetHTTPPort(); err == nil {
+			port = p
+		}
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+
+	consoleMu.Lock()
+	if consoleOpening {
+		consoleMu.Unlock()
+		return nil
+	}
+	if consoleHost != nil && consoleHost.SessionCount() > 0 {
+		consoleMu.Unlock()
+		return nil
+	}
+	// A fresh host per window: the previous one is fully torn down by the time
+	// its session count drops to zero, and a new host avoids mutating the
+	// closing host's start URL.
+	host := webview2.NewHost("Wassap REST API Console", url)
+	host.Bounds = webview2.Rect{X: 160, Y: 120, Width: 1000, Height: 780}
+	consoleHost = host
+	consoleOpening = true
+	consoleMu.Unlock()
+
+	go func() {
+		defer func() {
+			consoleMu.Lock()
+			consoleOpening = false
+			consoleMu.Unlock()
+		}()
+		if _, err := host.OpenProfile(consoleProfileID, browser.Probe{
+			Path:   filepath.Join(a.dirs.Data, "console-webview"),
+			Exited: true,
+		}); err != nil {
+			log.Printf("console: cannot open window: %v", err)
+		}
+	}()
+	return nil
+}
+
+// closeConsoleWindow tears the console window down on app shutdown.
+func (a *App) closeConsoleWindow() {
+	consoleMu.Lock()
+	host := consoleHost
+	consoleHost = nil
+	consoleMu.Unlock()
+	if host != nil {
+		_ = host.CloseAll()
+	}
 }

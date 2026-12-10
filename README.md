@@ -8,6 +8,8 @@ A multi-account WhatsApp Web desktop application built with **Wails v2.17.0**, *
 - **Native profile isolation**: Each account uses its own isolated WebView2 user data folder (`~/.local/share/wassap-desktop/profiles/<id>/EBWebView`).
 - **Single main window architecture**: Account switching happens inside the existing Wails window using native `WS_CHILD` embedded WebView2 — no separate top-level desktop windows, iframes, or reverse proxies.
 - **Persistent active account state**: Last active account is automatically restored when the app restarts.
+- **Start at login** (optional): registers the app in the current user's Run key so it launches with Windows; off by default and unavailable in development builds.
+- **Disk guard & local REST API**: hourly best-effort cache cleanup above 90% disk usage, and an opt-in localhost webhook for sending messages through the open session.
 
 ## Architecture
 
@@ -81,6 +83,7 @@ Wassap Desktop can blur sensitive WhatsApp content until you hover it — names,
 
 Wassap Desktop ships a localhost-only webhook so local automation can send a message through the app's already-logged-in WhatsApp Web session.
 
+- **Off by default.** Enable it in **Settings → REST API** (or set `restApiEnabled` in `~/.config/wassap-desktop/config.json`). When enabled, that section shows the console address as a clickable link (opens in a new browser window) with a Copy button.
 - Endpoint: `POST http://127.0.0.1:<port>/send-message`
 - Default port: `17890`. Change it with `httpPort` in `~/.local/config/wassap-desktop/config.json`.
 - Body: `{ "account": "<account-id>", "to": "+6281234567890", "text": "hello" }`. All three fields are required; `GET /accounts` lists the account ids.

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"wassap-desktop/internal/browser"
+	"wassap-desktop/internal/config"
 	"wassap-desktop/internal/webhook"
 )
 
@@ -23,25 +24,109 @@ type sendOutcome struct {
 // back. It is a var so tests can shorten it.
 var sendWaitTimeout = 10 * time.Second
 
-// startWebhook starts the localhost /send-message server. Failures are logged and
-// swallowed: the desktop app must keep running even if the port is busy.
+// startWebhook runs the localhost /send-message server only when the REST API
+// switch is on in config.json. Failures are logged: the desktop app must keep
+// running even if the port is busy.
 func (a *App) startWebhook() {
 	if a.configStore == nil {
 		return
 	}
+	enabled, err := a.configStore.GetRESTAPIEnabled()
+	if err != nil {
+		log.Printf("webhook: cannot read restApiEnabled, not starting: %v", err)
+		return
+	}
+	if !enabled {
+		return
+	}
+	if err := a.runWebhook(); err != nil {
+		log.Printf("webhook: %v", err)
+	}
+}
+
+// runWebhook binds and serves the webhook regardless of the stored switch. The
+// caller decides whether it should run.
+func (a *App) runWebhook() error {
+	if a.configStore == nil {
+		return nil
+	}
 	port, err := a.configStore.GetHTTPPort()
 	if err != nil {
-		log.Printf("webhook: cannot read httpPort, not starting: %v", err)
-		return
+		log.Printf("webhook: cannot read httpPort, using default: %v", err)
+		port = config.DefaultHTTPPort
 	}
 	srv := webhook.NewServer(webhookSender{a: a}, a.build.Version)
 	if err := srv.Start(port); err != nil {
-		log.Printf("webhook: cannot start on port %d: %v", port, err)
-		return
+		return fmt.Errorf("cannot start on port %d: %w", port, err)
 	}
 	a.mu.Lock()
 	a.webhookServer = srv
 	a.mu.Unlock()
+	return nil
+}
+
+// GetRESTAPIEnabled reports the persisted REST API switch.
+func (a *App) GetRESTAPIEnabled() bool {
+	if a.configStore == nil {
+		return false
+	}
+	enabled, err := a.configStore.GetRESTAPIEnabled()
+	if err != nil {
+		log.Printf("webhook: cannot read restApiEnabled: %v", err)
+		return false
+	}
+	return enabled
+}
+
+// restAPISwitchMu serializes REST API toggles: the checkbox stays enabled while
+// the call is in flight, so a rapid double-toggle could otherwise interleave
+// stop/start/persist.
+var restAPISwitchMu sync.Mutex
+
+// SetRESTAPIEnabled persists the switch and starts or stops the server now.
+// A running server is never stopped to make room for a start that could fail:
+// on a failed start the previous state stays intact (the UI reverts its toggle).
+func (a *App) SetRESTAPIEnabled(enabled bool) error {
+	if a.configStore == nil {
+		return fmt.Errorf("config store not initialized")
+	}
+	restAPISwitchMu.Lock()
+	defer restAPISwitchMu.Unlock()
+
+	if enabled {
+		a.mu.Lock()
+		running := a.webhookServer != nil
+		a.mu.Unlock()
+		if !running {
+			if err := a.runWebhook(); err != nil {
+				return err
+			}
+		}
+	} else {
+		a.stopWebhook()
+	}
+	if err := a.configStore.SetRESTAPIEnabled(enabled); err != nil {
+		if enabled {
+			a.stopWebhook()
+		}
+		return err
+	}
+	return nil
+}
+
+// GetRESTAPIURL returns the console address while the server runs, else "".
+func (a *App) GetRESTAPIURL() string {
+	a.mu.Lock()
+	srv := a.webhookServer
+	a.mu.Unlock()
+	if srv == nil {
+		return ""
+	}
+	addr := srv.Addr()
+	if addr == "" {
+		return ""
+	}
+	return "http://" + addr + "/"
 }
 
 // stopWebhook gracefully stops the localhost /send-message server, if running.

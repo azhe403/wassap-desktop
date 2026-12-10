@@ -151,6 +151,9 @@ function render() {
         renderSettingsPage(contentView, {
             onCloseToTrayChange: handleCloseToTrayChange,
             onSmartRAMSaverChange: handleSmartRAMSaverChange,
+            onDiskGuardChange: handleDiskGuardChange,
+            onAutoStartChange: handleAutoStartChange,
+            onRESTAPIChange: handleRESTAPIChange,
             privacyBlur: state.privacyBlur,
             onPrivacyBlurChange: handlePrivacyBlurChange,
         });
@@ -414,6 +417,60 @@ async function handleSmartRAMSaverChange(enabled) {
         } catch (err) {
             console.error('Failed to save settings:', err);
             showToast('Failed to save settings: ' + err, 'error');
+            return false;
+        }
+    }
+    return false;
+}
+
+async function handleDiskGuardChange(enabled) {
+    const api = getApp();
+    if (api && api.SetDiskGuard) {
+        try {
+            await api.SetDiskGuard(enabled);
+            showToast(
+                enabled ? 'Disk Guard enabled' : 'Disk Guard disabled',
+                'success'
+            );
+            return true;
+        } catch (err) {
+            console.error('Failed to save settings:', err);
+            showToast('Failed to save settings: ' + err, 'error');
+            return false;
+        }
+    }
+    return false;
+}
+
+async function handleAutoStartChange(enabled) {
+    const api = getApp();
+    if (api && api.SetAutoStartAtLogin) {
+        try {
+            await api.SetAutoStartAtLogin(enabled);
+            showToast(enabled ? 'Start at login enabled' : 'Start at login disabled', 'success');
+            return true;
+        } catch (err) {
+            console.error('Failed to save settings:', err);
+            showToast('Failed to save settings: ' + err, 'error');
+            return false;
+        }
+    }
+    return false;
+}
+
+async function handleRESTAPIChange(enabled) {
+    const api = getApp();
+    if (api && api.SetRESTAPIEnabled) {
+        try {
+            await api.SetRESTAPIEnabled(enabled);
+            showToast(
+                enabled ? 'REST API enabled' : 'REST API disabled',
+                'success'
+            );
+            return true;
+        } catch (err) {
+            console.error('Failed to save REST API setting:', err);
+            showToast('Failed to save REST API setting: ' + err, 'error');
             return false;
         }
     }

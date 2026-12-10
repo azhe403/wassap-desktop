@@ -43,6 +43,8 @@ what exists today.
 | `internal/browser` | Platform-independent `ProfileManager` (create/open/close/delete, locks, crash recovery) |
 | `internal/platform/windows` | WebView2 host + Win32 locks + storage inspector + system tray (`tray/`) |
 | `internal/config` | Atomic JSON app configuration store (`config.json`) |
+| `internal/diskguard` | Frees regenerable WebView2/app caches when the app volume is ≥90% full (best-effort, hourly) |
+| `internal/autostart` | Start-at-login via the HKCU Run entry; no-op off Windows |
 | `internal/webhook` | Localhost Chi HTTP webhook (`POST /send-message`, plus `GET /openapi.json`, `/openapi.yaml` and the console try-it page at `/`) that sends through an already-open WhatsApp Web session via injected JS; `Sender` interface keeps it free of an `internal/app` import |
 | `app.go` / `main.go` | Wails facade: thin bindings, asset serving, legacy-mode redirect, window embedding |
 | `windowgeom_windows.go` / `windowgeom_other.go` | Win32 main-window geometry: poll, clamp/restore, `SetWindowPos` (no-op off Windows) |
@@ -68,7 +70,7 @@ RemoveAccount(id)
 Wassap Desktop preserves exactly one desktop window. Account switching occurs in-place inside that single Wails window:
 
 1. **Sidebar (HTML/CSS)**: Rendered by Wails in a fixed-width vertical region.
-2. **Active WebView (Native)**: The currently active account's isolated `edge.Chromium` WebView2 session is embedded as a Win32 `WS_CHILD` window inside the main Wails window, covering the right-hand content region.
+2. **Active WebView (Native)**: The currently active account's isolated `edge.Chromium` WebView2 session is embedded as a Win32 `WS_CHILD` window inside the main Wails window, covering the region right of the sidebar and below the custom title bar (offset in physical pixels derived from the window DPI).
 3. **Synchronized Resizing**: The frontend observes window resizes and calls `NotifyWindowResize`, which repositions the native child window to match.
 4. **Modal Dialogs**: During rename/add/delete dialogs, the native child WebView is hidden to ensure full interactivity with the sidebar UI.
 

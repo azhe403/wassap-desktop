@@ -4,7 +4,7 @@
  * section survives re-renders within the session.
  *
  * @param {HTMLElement} container
- * @param {Object} handlers - { onCloseToTrayChange, onPrivacyBlurChange, privacyBlur }
+ * @param {Object} handlers - { onCloseToTrayChange, onSmartRAMSaverChange, onDiskGuardChange, onAutoStartChange, onRESTAPIChange, onPrivacyBlurChange, privacyBlur }
  */
 import { versionLabel } from '../utils/version-label.mjs';
 
@@ -44,6 +44,10 @@ export function renderSettingsPage(container, handlers = {}) {
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                         <span>Automatic schedule</span>
                     </button>
+                    <button class="settings-nav-item" type="button" data-panel="rest-api">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7V3m8 4V3M6 7h12v4a6 6 0 0 1-12 0V7z"/><path d="M12 17v4"/></svg>
+                        <span>REST API</span>
+                    </button>
                     <button class="settings-nav-item" type="button" data-panel="update">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
                         <span>Software Update</span>
@@ -82,6 +86,32 @@ export function renderSettingsPage(container, handlers = {}) {
                         id="setting-smart-ram-saver-page" 
                         class="settings-checkbox" 
                         type="checkbox" 
+                    />
+                </label>
+                <label class="settings-toggle-row" for="setting-disk-guard-page">
+                    <div class="settings-toggle-text">
+                        <span class="settings-toggle-title">Disk Guard</span>
+                        <span class="settings-toggle-desc">
+                            Automatically clears regenerable caches when the disk is above 90% full.
+                        </span>
+                    </div>
+                    <input
+                        id="setting-disk-guard-page"
+                        class="settings-checkbox"
+                        type="checkbox"
+                    />
+                </label>
+                <label class="settings-toggle-row" for="setting-autostart-page">
+                    <div class="settings-toggle-text">
+                        <span class="settings-toggle-title">Start at Login</span>
+                        <span class="settings-toggle-desc">
+                            Launch Wassap Desktop automatically when you sign in to Windows.
+                        </span>
+                    </div>
+                    <input
+                        id="setting-autostart-page"
+                        class="settings-checkbox"
+                        type="checkbox"
                     />
                 </label>
             </div>
@@ -273,6 +303,34 @@ export function renderSettingsPage(container, handlers = {}) {
                     </div>
             </div>
         </section>
+
+                    <section class="settings-panel" data-panel="rest-api" aria-label="REST API settings">
+            <div class="settings-section-title">REST API</div>
+            <div class="settings-group">
+                <label class="settings-toggle-row" for="setting-rest-api-page">
+                    <div class="settings-toggle-text">
+                        <span class="settings-toggle-title">REST API</span>
+                        <span class="settings-toggle-desc">
+                            Local webhook so automation can send WhatsApp messages (POST /send-message). Bound to 127.0.0.1 only.
+                        </span>
+                    </div>
+                    <input
+                        id="setting-rest-api-page"
+                        class="settings-checkbox"
+                        type="checkbox"
+                    />
+                </label>
+                <div class="settings-toggle-row" id="setting-rest-api-info" style="display: none; cursor: default;">
+                    <div class="settings-toggle-text">
+                        <span class="settings-toggle-title">Console</span>
+                        <span class="settings-toggle-desc">
+                            <a href="#" id="setting-rest-api-link">http://127.0.0.1:17890/</a>
+                        </span>
+                    </div>
+                    <button type="button" id="setting-rest-api-copy" class="btn-ghost btn-sm">Copy</button>
+                </div>
+            </div>
+                    </section>
 
         <section class="settings-panel" data-panel="update" aria-label="Software Update settings">
             <div class="settings-section-title">Software Update</div>
@@ -589,6 +647,143 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
                     e.target.checked = !enabled;
                 }
             }
+        });
+    }
+
+    const diskGuardCheckbox = container.querySelector('#setting-disk-guard-page');
+    if (api && api.GetDiskGuard) {
+        api.GetDiskGuard().then((val) => {
+            if (diskGuardCheckbox) diskGuardCheckbox.checked = !!val;
+        }).catch((err) => {
+            console.error('Failed to load disk guard setting:', err);
+        });
+    }
+
+    if (diskGuardCheckbox) {
+        diskGuardCheckbox.addEventListener('change', async (e) => {
+            const enabled = e.target.checked;
+            if (handlers.onDiskGuardChange) {
+                const ok = await handlers.onDiskGuardChange(enabled);
+                if (ok === false) {
+                    e.target.checked = !enabled;
+                }
+            }
+        });
+    }
+
+    const autoStartCheckbox = container.querySelector('#setting-autostart-page');
+    if (api && api.GetAutoStartAtLogin) {
+        api.GetAutoStartAtLogin().then((val) => {
+            if (autoStartCheckbox) autoStartCheckbox.checked = !!val;
+        }).catch((err) => {
+            console.error('Failed to load start-at-login setting:', err);
+        });
+    }
+
+    if (autoStartCheckbox) {
+        autoStartCheckbox.addEventListener('change', async (e) => {
+            const enabled = e.target.checked;
+            if (handlers.onAutoStartChange) {
+                const ok = await handlers.onAutoStartChange(enabled);
+                if (ok === false) {
+                    e.target.checked = !enabled;
+                }
+            }
+        });
+    }
+
+    // A dev build must never register itself at login: disable the control and
+    // say so (the backend refuses the write too).
+    if (api && api.GetVersion && autoStartCheckbox) {
+        api.GetVersion().then((v) => {
+            // Match the backend: an unstamped build has version "" as well as "dev".
+            if (v && (!v.version || v.version === 'dev')) {
+                autoStartCheckbox.disabled = true;
+                const desc = autoStartCheckbox.closest('.settings-toggle-row')?.querySelector('.settings-toggle-desc');
+                if (desc) desc.textContent = 'Not available in development builds.';
+            }
+        }).catch((err) => {
+            console.error('Failed to load version:', err);
+        });
+    }
+
+    const restAPICheckbox = container.querySelector('#setting-rest-api-page');
+    const restAPIInfo = container.querySelector('#setting-rest-api-info');
+    const restAPIURL = container.querySelector('#setting-rest-api-link');
+    const restAPICopy = container.querySelector('#setting-rest-api-copy');
+
+    async function refreshRESTAPIURL() {
+        if (!restAPIURL || !api || !api.GetRESTAPIURL) return;
+        try {
+            const url = await api.GetRESTAPIURL();
+            if (!url) return;
+            restAPIURL.textContent = url;
+            restAPIURL.setAttribute('href', url);
+        } catch (err) {
+            console.error('Failed to get REST API URL:', err);
+        }
+    }
+
+    if (restAPIURL) {
+        restAPIURL.addEventListener('click', async (e) => {
+            e.preventDefault();
+            if (api && api.OpenConsoleWindow) {
+                try {
+                    await api.OpenConsoleWindow();
+                } catch (err) {
+                    console.error('Failed to open console window:', err);
+                }
+            }
+        });
+    }
+
+    if (api && api.GetRESTAPIEnabled) {
+        api.GetRESTAPIEnabled().then((val) => {
+            if (restAPICheckbox) restAPICheckbox.checked = !!val;
+            if (restAPIInfo) restAPIInfo.style.display = val ? '' : 'none';
+            if (val) refreshRESTAPIURL();
+        }).catch((err) => {
+            console.error('Failed to load REST API setting:', err);
+        });
+    }
+
+    if (restAPICheckbox) {
+        restAPICheckbox.addEventListener('change', async (e) => {
+            const enabled = e.target.checked;
+            if (handlers.onRESTAPIChange) {
+                const ok = await handlers.onRESTAPIChange(enabled);
+                if (ok === false) {
+                    e.target.checked = !enabled;
+                    return;
+                }
+                if (restAPIInfo) restAPIInfo.style.display = enabled ? '' : 'none';
+                if (enabled) refreshRESTAPIURL();
+            }
+        });
+    }
+
+    if (restAPICopy) {
+        restAPICopy.addEventListener('click', async () => {
+            const url = restAPIURL ? restAPIURL.textContent.trim() : '';
+            if (!url) return;
+            let copied = false;
+            try {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            } catch (err) {
+                // Webviews without clipboard permission: fall back to a
+                // temporary selection + execCommand('copy').
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+                document.body.removeChild(ta);
+            }
+            restAPICopy.textContent = copied ? 'Copied' : 'Copy failed';
+            setTimeout(() => { restAPICopy.textContent = 'Copy'; }, 1500);
         });
     }
 

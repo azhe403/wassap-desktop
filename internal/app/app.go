@@ -13,9 +13,11 @@ import (
 
 	"wassap-desktop/internal/account"
 	"wassap-desktop/internal/appdirs"
+	"wassap-desktop/internal/autostart"
 	"wassap-desktop/internal/avatar"
 	"wassap-desktop/internal/browser"
 	"wassap-desktop/internal/config"
+	"wassap-desktop/internal/diskguard"
 	"wassap-desktop/internal/platform/procstats"
 	"wassap-desktop/internal/privacyblur"
 	"wassap-desktop/internal/storage"
@@ -28,6 +30,17 @@ import (
 
 // whatsappURL is the official WhatsApp Web address.
 const whatsappURL = "https://web.whatsapp.com"
+
+// applyAutoStart writes or removes the OS login entry. It is a variable so
+// tests can substitute the registry.
+var applyAutoStart = autostart.Apply
+
+// isDevBuild reports whether version identifies an unstamped or development
+// build. Such builds never write the OS login entry: a dev binary must not
+// replace an installed app's entry.
+func isDevBuild(version string) bool {
+	return version == "" || version == "dev"
+}
 
 // HostController defines the opener and session host interface.
 type HostController interface {
@@ -58,15 +71,17 @@ type App struct {
 	configStore config.Store
 	avatarStore *avatar.Store
 
-	mu             sync.Mutex
-	currentProfile string
-	activeAccount  string
-	switching      bool
-	closeToTray    bool
-	smartRAMSaver  bool
-	forceQuit      bool
-	quitting       bool
-	windowState    *config.WindowState
+	mu               sync.Mutex
+	currentProfile   string
+	activeAccount    string
+	switching        bool
+	closeToTray      bool
+	smartRAMSaver    bool
+	diskGuard        bool
+	autoStartAtLogin bool
+	forceQuit        bool
+	quitting         bool
+	windowState      *config.WindowState
 
 	geomPending *config.WindowState
 	geomTimer   *time.Timer
@@ -144,21 +159,40 @@ func New(dirs appdirs.Dirs, legacyMode bool, build VersionInfo) *App {
 		log.Printf("app: cannot load smart RAM saver preference, defaulting to on: %v", err)
 		smartRAMSaver = true
 	}
+	diskGuard, err := cfgStore.GetDiskGuard()
+	if err != nil {
+		log.Printf("app: cannot load disk guard preference, defaulting to off: %v", err)
+		diskGuard = false
+	}
+	autoStartAtLogin, err := cfgStore.GetAutoStartAtLogin()
+	if err != nil {
+		log.Printf("app: cannot load auto-start preference, defaulting to off: %v", err)
+	} else if !isDevBuild(build.Version) {
+		// Reconcile the OS login entry with the stored preference: rewrite it
+		// when it was deleted or points elsewhere, remove it when disabled.
+		// Dev builds are skipped so a dev binary never replaces an installed
+		// app's entry; a read error is skipped because the state is unknown.
+		if applyErr := applyAutoStart(autoStartAtLogin); applyErr != nil {
+			log.Printf("app: cannot reconcile auto-start at login: %v", applyErr)
+		}
+	}
 
 	app := &App{
-		dirs:          dirs,
-		legacyMode:    legacyMode,
-		build:         build,
-		manager:       manager,
-		host:          host,
-		inspector:     insp,
-		accountSvc:    accountSvc,
-		configStore:   cfgStore,
-		avatarStore:   avatar.NewStore(dirs.Data),
-		closeToTray:   closeToTray,
-		smartRAMSaver: smartRAMSaver,
-		pendingSends:  make(map[string]chan sendOutcome),
-		sendLocks:     make(map[string]*sync.Mutex),
+		dirs:             dirs,
+		legacyMode:       legacyMode,
+		build:            build,
+		manager:          manager,
+		host:             host,
+		inspector:        insp,
+		accountSvc:       accountSvc,
+		configStore:      cfgStore,
+		avatarStore:      avatar.NewStore(dirs.Data),
+		closeToTray:      closeToTray,
+		smartRAMSaver:    smartRAMSaver,
+		diskGuard:        diskGuard,
+		autoStartAtLogin: autoStartAtLogin,
+		pendingSends:     make(map[string]chan sendOutcome),
+		sendLocks:        make(map[string]*sync.Mutex),
 	}
 	windowState, wsErr := cfgStore.GetWindowState()
 	if wsErr != nil {
@@ -514,6 +548,9 @@ func (a *App) SetWebViewVisible(visible bool) error {
 // NotifyWindowResize updates the child WebView dimensions when the desktop window resizes.
 func (a *App) NotifyWindowResize(width, height int) error {
 	if a.host != nil {
+		// A resize may also mean a move to another-DPI monitor; refresh the
+		// title-bar metrics before laying the child windows out.
+		a.syncChromeMetrics()
 		return a.host.UpdateBounds(width, height)
 	}
 	return nil
@@ -562,6 +599,63 @@ func (a *App) SetSmartRAMSaver(enabled bool) error {
 	}
 	if a.host != nil {
 		a.host.SetSmartRAMSaver(enabled)
+	}
+	return nil
+}
+
+// GetAutoStartAtLogin returns whether the app starts when the user logs in.
+func (a *App) GetAutoStartAtLogin() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.autoStartAtLogin
+}
+
+// SetAutoStartAtLogin updates the OS login entry and persists the preference.
+// The registry change happens first; when persisting fails the previous entry
+// is restored so the registry and config.json never disagree. Dev builds are
+// refused: a dev binary must not register itself at login.
+func (a *App) SetAutoStartAtLogin(enabled bool) error {
+	if isDevBuild(a.build.Version) {
+		return fmt.Errorf("start at login is unavailable in development builds")
+	}
+
+	a.mu.Lock()
+	previous := a.autoStartAtLogin
+	a.mu.Unlock()
+
+	if err := applyAutoStart(enabled); err != nil {
+		return err
+	}
+	if a.configStore != nil {
+		if err := a.configStore.SetAutoStartAtLogin(enabled); err != nil {
+			if rbErr := applyAutoStart(previous); rbErr != nil {
+				log.Printf("app: cannot roll back auto-start entry: %v", rbErr)
+			}
+			return err
+		}
+	}
+
+	a.mu.Lock()
+	a.autoStartAtLogin = enabled
+	a.mu.Unlock()
+	return nil
+}
+
+// GetDiskGuard returns whether automatic cache cleanup is enabled.
+func (a *App) GetDiskGuard() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.diskGuard
+}
+
+// SetDiskGuard updates and persists the disk guard preference.
+func (a *App) SetDiskGuard(enabled bool) error {
+	a.mu.Lock()
+	a.diskGuard = enabled
+	a.mu.Unlock()
+
+	if a.configStore != nil {
+		return a.configStore.SetDiskGuard(enabled)
 	}
 	return nil
 }
@@ -796,6 +890,9 @@ func (a *App) startup(ctx context.Context) {
 	go a.updateOnStartup(ctx)
 	// Smart RAM saver periodically trims background sessions when system RAM load is high.
 	go a.smartRAMSaverLoop(ctx)
+	// Disk guard clears regenerable caches when the app volume nears full
+	// and the user enabled it in settings (default off).
+	go a.diskGuardLoop(ctx)
 	// Privacy blur schedule automatically toggles `enabled` on a weekly schedule.
 	go a.privacyBlurScheduleLoop(ctx)
 	// Local webhook for sending messages through the logged-in session. It is
@@ -825,6 +922,46 @@ func (a *App) smartRAMSaverLoop(ctx context.Context) {
 			a.trimBackgroundSessions(load)
 		}
 	}
+}
+
+// diskGuardLoop clears regenerable caches when the disk runs low and the
+// user enabled the disk guard in settings.
+func (a *App) diskGuardLoop(ctx context.Context) {
+	if a.GetDiskGuard() {
+		a.runDiskGuard(diskguard.DiskUsage)
+	}
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if !a.GetDiskGuard() {
+				continue
+			}
+			a.runDiskGuard(diskguard.DiskUsage)
+		}
+	}
+}
+
+// runDiskGuard checks disk usage and clears caches above the threshold.
+func (a *App) runDiskGuard(usage diskguard.UsageFunc) (diskguard.Result, bool) {
+	var ids []string
+	if a.accountSvc != nil {
+		if accounts, err := a.accountSvc.List(); err == nil {
+			for _, acc := range accounts {
+				ids = append(ids, acc.ID)
+			}
+		}
+	}
+	res, cleared := diskguard.MaybeClear(a.dirs.Data, a.dirs.Cache, ids, usage)
+	if cleared {
+		log.Printf("disk-guard: disk %d%% -> %d%%, freed %.1f MB",
+			res.BeforePercent, res.AfterPercent, float64(res.Freed)/(1024*1024))
+	}
+	return res, cleared
 }
 
 func (a *App) trimBackgroundSessions(load uint32) {
@@ -891,6 +1028,15 @@ func (a *App) shutdown(ctx context.Context) {
 		trayStart := time.Now()
 		a.tray.Remove()
 		log.Printf("shutdown: tray removed in %s", time.Since(trayStart))
+	}
+	// Bound the console teardown: CloseAll can wait a full session timeout,
+	// and shutdown must not be held hostage by a secondary window.
+	consoleDone := make(chan struct{})
+	go func() { a.closeConsoleWindow(); close(consoleDone) }()
+	select {
+	case <-consoleDone:
+	case <-time.After(5 * time.Second):
+		log.Printf("shutdown: console window close timed out")
 	}
 	closeStart := time.Now()
 	_ = a.CloseCurrent()

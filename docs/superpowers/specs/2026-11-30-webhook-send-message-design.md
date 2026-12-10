@@ -53,6 +53,8 @@ Wassap Desktop opens a real WhatsApp Web session inside an isolated WebView2 pro
 
 Add `HTTPPort *int` to `config.AppConfig` with `json:"httpPort,omitempty"`. **Extend the `config.Store` interface** (`internal/config/config.go`) with `GetHTTPPort() (int, error)` and `SetHTTPPort(int) error`; `NewStore` returns `Store`, so a concrete-only method would be unreachable. Default is `17890` when unset, following the `GetSmartRAMSaver` pointer-plus-default pattern.
 
+The server is opt-in: `RESTAPIEnabled *bool` (`restApiEnabled`, default false) plus `GetRESTAPIEnabled`/`SetRESTAPIEnabled` on the store. `App.startWebhook` starts nothing unless it is on. The bound methods `GetRESTAPIEnabled`, `SetRESTAPIEnabled(bool)` (starts/stops the server immediately; the setting is saved only after a successful start) and `GetRESTAPIURL` (console address while running) back the dedicated **Settings → REST API** section: when the toggle is on it shows the console address as a link plus a Copy button with a clipboard fallback. **2026-12-10 decision:** the link opens the console in its own in-app WebView2 window through the `OpenConsoleWindow` binding (profile `rest-api-console` under the data dir), not in the system browser; the copy button hands over the plain address for external use.
+
 ### 3. Bridge from Go to page
 
 Add `EvalOne(id browser.ProfileID, script string) error` to `HostController` (`internal/app/app.go`) and its `!windows` stub. In `internal/platform/windows/webview2/host.go`, implement it via a locked `sessionByID(id)` lookup and `s.evalScript(script)`; return an error when no session is open.

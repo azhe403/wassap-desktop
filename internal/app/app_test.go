@@ -245,6 +245,32 @@ func TestApp_ActiveAccountPersistenceAndSwitching(t *testing.T) {
 	time.Sleep(1 * time.Second)
 }
 
+func TestDiskGuard(t *testing.T) {
+	tempDir := t.TempDir()
+	dirs := appdirs.Dirs{
+		Data:   filepath.Join(tempDir, "data"),
+		Config: filepath.Join(tempDir, "config"),
+		Cache:  filepath.Join(tempDir, "cache"),
+	}
+	app := New(dirs, false, VersionInfo{})
+
+	if app.GetDiskGuard() {
+		t.Errorf("expected default DiskGuard to be false, got true")
+	}
+
+	if err := app.SetDiskGuard(true); err != nil {
+		t.Fatalf("SetDiskGuard(true) failed: %v", err)
+	}
+	if !app.GetDiskGuard() {
+		t.Errorf("expected DiskGuard true, got false")
+	}
+
+	app2 := New(dirs, false, VersionInfo{})
+	if !app2.GetDiskGuard() {
+		t.Errorf("expected persisted DiskGuard true, got false")
+	}
+}
+
 func TestSmartRAMSaver(t *testing.T) {
 	tempDir := t.TempDir()
 	dirs := appdirs.Dirs{
@@ -273,7 +299,3 @@ func TestSmartRAMSaver(t *testing.T) {
 		t.Errorf("expected persisted SmartRAMSaver false, got true")
 	}
 }
-
-
-
-

@@ -253,6 +253,71 @@ func TestJSONStore_SmartRAMSaver(t *testing.T) {
 	}
 }
 
+func TestJSONStore_DiskGuard(t *testing.T) {
+	tempDir := t.TempDir()
+	configPath := filepath.Join(tempDir, "config.json")
+	store := config.NewStore(configPath)
+
+	val, err := store.GetDiskGuard()
+	if err != nil {
+		t.Fatalf("GetDiskGuard() default failed: %v", err)
+	}
+	if val {
+		t.Errorf("expected default false, got true")
+	}
+
+	if err := store.SetDiskGuard(true); err != nil {
+		t.Fatalf("SetDiskGuard(true) failed: %v", err)
+	}
+	reopened := config.NewStore(configPath)
+	val, err = reopened.GetDiskGuard()
+	if err != nil {
+		t.Fatalf("GetDiskGuard() failed: %v", err)
+	}
+	if !val {
+		t.Errorf("expected persisted true, got false")
+	}
+}
+
+func TestJSONStore_AutoStartAtLogin(t *testing.T) {
+	tempDir := t.TempDir()
+	configPath := filepath.Join(tempDir, "config.json")
+	store := config.NewStore(configPath)
+
+	val, err := store.GetAutoStartAtLogin()
+	if err != nil {
+		t.Fatalf("GetAutoStartAtLogin() default failed: %v", err)
+	}
+	if val {
+		t.Errorf("expected default false, got true")
+	}
+
+	if err := store.SetCloseToTray(true); err != nil {
+		t.Fatalf("SetCloseToTray() failed: %v", err)
+	}
+	if err := store.SetAutoStartAtLogin(true); err != nil {
+		t.Fatalf("SetAutoStartAtLogin(true) failed: %v", err)
+	}
+	// Reopen so the assertion reads from disk, not from any in-memory state.
+	reopened := config.NewStore(configPath)
+	val, err = reopened.GetAutoStartAtLogin()
+	if err != nil {
+		t.Fatalf("GetAutoStartAtLogin() failed: %v", err)
+	}
+	if !val {
+		t.Errorf("expected persisted true, got false")
+	}
+	if tray, _ := reopened.GetCloseToTray(); !tray {
+		t.Errorf("expected CloseToTray preserved, got false")
+	}
+
+	if err := store.SetAutoStartAtLogin(false); err != nil {
+		t.Fatalf("SetAutoStartAtLogin(false) failed: %v", err)
+	}
+	if val, _ = store.GetAutoStartAtLogin(); val {
+		t.Errorf("expected false, got true")
+	}
+}
 
 func TestJSONStore_WindowStateOmittedFromJSONUntilSet(t *testing.T) {
 	tempDir := t.TempDir()

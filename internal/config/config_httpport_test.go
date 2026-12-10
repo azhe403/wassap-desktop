@@ -38,3 +38,28 @@ func TestHTTPPortRejectsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestRESTAPIEnabledDefaultOff(t *testing.T) {
+	s := NewStore(filepath.Join(t.TempDir(), "config.json"))
+	enabled, err := s.GetRESTAPIEnabled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enabled {
+		t.Fatal("want REST API off by default")
+	}
+}
+
+func TestRESTAPIEnabledRoundTrip(t *testing.T) {
+	s := NewStore(filepath.Join(t.TempDir(), "config.json"))
+	if err := s.SetRESTAPIEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	enabled, err := s.GetRESTAPIEnabled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !enabled {
+		t.Fatal("want enabled after SetRESTAPIEnabled(true)")
+	}
+}

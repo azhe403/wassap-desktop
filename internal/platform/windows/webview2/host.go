@@ -139,9 +139,17 @@ func (h *Host) SmartRAMSaverEnabled() bool { return h.smartRAMSaver.Load() }
 // ParentHandle returns the main window handle the sessions are embedded in,
 // or zero when sessions run as standalone top-level windows.
 func (h *Host) ParentHandle() uintptr {
+	hwnd, _, _ := h.ParentLayout()
+	return hwnd
+}
+
+// ParentLayout returns the parent handle, sidebar width and title-bar height in
+// one locked read. Session threads must use this instead of reading the fields
+// directly: SetParentWindow writes them while sessions start.
+func (h *Host) ParentLayout() (hwnd uintptr, sidebarWidth, contentTop int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.ParentHWND
+	return h.ParentHWND, h.SidebarWidth, h.ContentTop
 }
 
 // SetParentWindow configures the parent window, sidebar offset and title bar
@@ -406,6 +414,13 @@ func (h *Host) ActiveSessionID() browser.ProfileID {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.activeID
+}
+
+// SessionCount reports how many sessions are currently open.
+func (h *Host) SessionCount() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.sessions)
 }
 
 // sessionsSnapshot returns a copy of the open sessions so the caller can
@@ -803,7 +818,8 @@ func (s *Session) run() {
 	// Because SetParent is called AFTER WebView2's controller has already initialised its COM
 	// and HWND surface, WebView2 works completely, and Windows automatically moves & clips it
 	// synchronously with the parent window whenever the user drags or resizes the main window!
-	if s.host.ParentHWND != 0 {
+	parent, sidebarWidth, contentTop := s.host.ParentLayout()
+	if parent != 0 {
 		// Change style from WS_POPUP to WS_CHILD (GWL_STYLE = -16 = 0xFFFFFFF0)
 		var gwlStyle uintptr = 0xFFFFFFF0
 		currentStyle, _, _ := procGetWindowLongPtr.Call(hwnd, gwlStyle)
@@ -811,21 +827,21 @@ func (s *Session) run() {
 		procSetWindowLongPtr.Call(hwnd, gwlStyle, newStyle)
 
 		// Set Wails window as native parent
-		procSetParent.Call(hwnd, s.host.ParentHWND)
+		procSetParent.Call(hwnd, parent)
 
 		// Reposition child in client coordinates of parent, right of the
 		// sidebar and below the frontend title bar.
 		var clientRect struct {
 			Left, Top, Right, Bottom int32
 		}
-		procGetClientRect.Call(s.host.ParentHWND, uintptr(unsafe.Pointer(&clientRect)))
-		x, y, w, hgt := childRect(int(clientRect.Right), int(clientRect.Bottom), s.host.SidebarWidth, s.host.ContentTop)
+		procGetClientRect.Call(parent, uintptr(unsafe.Pointer(&clientRect)))
+		x, y, w, hgt := childRect(int(clientRect.Right), int(clientRect.Bottom), sidebarWidth, contentTop)
 		moveWindow(hwnd, x, y, w, hgt)
 		if s.chromium != nil {
 			s.chromium.Resize()
 		}
 		log.Printf("webview2: successfully re-parented %s (hwnd=%d) as WS_CHILD of %d at pos=(%d,%d) size=%dx%d",
-			s.profile, hwnd, s.host.ParentHWND, x, y, w, hgt)
+			s.profile, hwnd, parent, x, y, w, hgt)
 	}
 
 	s.messageLoop()

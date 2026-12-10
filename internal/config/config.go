@@ -44,8 +44,15 @@ type AppConfig struct {
 	PrivacyBlur *PrivacyBlurConfig `json:"privacyBlur,omitempty"`
 	// SmartRAMSaver enables periodic background RAM trimming when system memory is high. Default true.
 	SmartRAMSaver *bool `json:"smartRAMSaver,omitempty"`
+	// DiskGuard clears regenerable caches when the disk is nearly full. Default false.
+	DiskGuard *bool `json:"diskGuard,omitempty"`
 	// HTTPPort is the localhost webhook port. Nil means DefaultHTTPPort.
 	HTTPPort *int `json:"httpPort,omitempty"`
+	// RESTAPIEnabled turns the localhost webhook on. Nil/false means off -
+	// a local API that can send WhatsApp messages must be opt-in.
+	RESTAPIEnabled *bool `json:"restApiEnabled,omitempty"`
+	// AutoStartAtLogin starts the app when the user logs in. Default false.
+	AutoStartAtLogin bool `json:"autoStartAtLogin"`
 }
 
 // DefaultHTTPPort is the localhost webhook port used when config.json does not set one.
@@ -195,8 +202,14 @@ type Store interface {
 	GetCloseToTray() (bool, error)
 	SetSmartRAMSaver(enabled bool) error
 	GetSmartRAMSaver() (bool, error)
+	SetDiskGuard(enabled bool) error
+	GetDiskGuard() (bool, error)
 	SetHTTPPort(port int) error
 	GetHTTPPort() (int, error)
+	SetRESTAPIEnabled(enabled bool) error
+	GetRESTAPIEnabled() (bool, error)
+	SetAutoStartAtLogin(enabled bool) error
+	GetAutoStartAtLogin() (bool, error)
 	SetWindowState(state WindowState) error
 	GetWindowState() (*WindowState, error)
 	SetAutoUpdate(enabled bool) error
@@ -360,6 +373,24 @@ func (s *JSONStore) GetSmartRAMSaver() (bool, error) {
 	return *cfg.SmartRAMSaver, nil
 }
 
+// SetDiskGuard updates and persists the disk guard preference.
+func (s *JSONStore) SetDiskGuard(enabled bool) error {
+	return s.update(func(cfg *AppConfig) { cfg.DiskGuard = &enabled })
+}
+
+// GetDiskGuard loads and returns the disk guard preference.
+// Defaults to false when unset.
+func (s *JSONStore) GetDiskGuard() (bool, error) {
+	cfg, err := s.Load()
+	if err != nil {
+		return false, err
+	}
+	if cfg.DiskGuard == nil {
+		return false, nil
+	}
+	return *cfg.DiskGuard, nil
+}
+
 // SetHTTPPort updates and persists the localhost webhook port.
 func (s *JSONStore) SetHTTPPort(port int) error {
 	if !validHTTPPort(port) {
@@ -384,6 +415,38 @@ func (s *JSONStore) GetHTTPPort() (int, error) {
 
 func validHTTPPort(port int) bool {
 	return port >= 1 && port <= 65535
+}
+
+// SetRESTAPIEnabled updates and persists whether the localhost webhook runs.
+func (s *JSONStore) SetRESTAPIEnabled(enabled bool) error {
+	e := enabled
+	return s.update(func(cfg *AppConfig) { cfg.RESTAPIEnabled = &e })
+}
+
+// GetRESTAPIEnabled loads the webhook switch. Defaults to false (opt-in).
+func (s *JSONStore) GetRESTAPIEnabled() (bool, error) {
+	cfg, err := s.Load()
+	if err != nil {
+		return false, err
+	}
+	if cfg.RESTAPIEnabled == nil {
+		return false, nil
+	}
+	return *cfg.RESTAPIEnabled, nil
+}
+
+// SetAutoStartAtLogin updates and persists the start-at-login preference.
+func (s *JSONStore) SetAutoStartAtLogin(enabled bool) error {
+	return s.update(func(cfg *AppConfig) { cfg.AutoStartAtLogin = enabled })
+}
+
+// GetAutoStartAtLogin loads and returns the start-at-login preference.
+func (s *JSONStore) GetAutoStartAtLogin() (bool, error) {
+	cfg, err := s.Load()
+	if err != nil {
+		return false, err
+	}
+	return cfg.AutoStartAtLogin, nil
 }
 
 // UpdateChannels are the update channels the app understands.
