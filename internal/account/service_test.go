@@ -65,12 +65,12 @@ func (m *mockRepository) Delete(id string) error {
 
 // mockProfileManager implements browser.ManagerInterface for testing.
 type mockProfileManager struct {
-	created    map[string]bool
-	deleted    map[string]bool
-	active     map[string]bool
-	hidden     map[string]bool
-	createErr  error
-	deleteErr  error
+	created   map[string]bool
+	deleted   map[string]bool
+	active    map[string]bool
+	hidden    map[string]bool
+	createErr error
+	deleteErr error
 }
 
 func newMockProfileManager() *mockProfileManager {

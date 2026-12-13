@@ -169,7 +169,7 @@ func TestSweepLeavesUnrelatedFilesAlone(t *testing.T) {
 	unrelated := []string{
 		"other.exe.old-1",
 		"app.exe.bak",
-		"app.exe.old-",   // missing pid
+		"app.exe.old-",    // missing pid
 		"app.exe.old-12x", // non-numeric pid
 		"README.txt",
 	}

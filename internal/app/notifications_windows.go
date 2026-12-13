@@ -23,17 +23,17 @@ import (
 // right from a notification click.
 
 var (
-	user32        = syscall.NewLazyDLL("user32.dll")
-	kernel32      = syscall.NewLazyDLL("kernel32.dll")
+	user32   = syscall.NewLazyDLL("user32.dll")
+	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 
-	procGetCurrentThreadId      = kernel32.NewProc("GetCurrentThreadId")
-	procGetForegroundWindow     = user32.NewProc("GetForegroundWindow")
+	procGetCurrentThreadId       = kernel32.NewProc("GetCurrentThreadId")
+	procGetForegroundWindow      = user32.NewProc("GetForegroundWindow")
 	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
-	procAttachThreadInput       = user32.NewProc("AttachThreadInput")
-	procShowWindow              = user32.NewProc("ShowWindow")
-	procBringWindowToTop        = user32.NewProc("BringWindowToTop")
-	procSetForegroundWindow     = user32.NewProc("SetForegroundWindow")
-	procSetActiveWindow         = user32.NewProc("SetActiveWindow")
+	procAttachThreadInput        = user32.NewProc("AttachThreadInput")
+	procShowWindow               = user32.NewProc("ShowWindow")
+	procBringWindowToTop         = user32.NewProc("BringWindowToTop")
+	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
+	procSetActiveWindow          = user32.NewProc("SetActiveWindow")
 )
 
 const swShow = 5 // SW_SHOW

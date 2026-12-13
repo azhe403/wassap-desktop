@@ -14,12 +14,12 @@ import (
 
 // fakeGitHub routes the three endpoints the checker uses and counts hits.
 type fakeGitHub struct {
-	hits        *int64
-	stableJSON  string
-	nightlyJSON string
-	latestCode  int
-	nightlyCode int
-	compareJSON string
+	hits             *int64
+	stableJSON       string
+	nightlyJSON      string
+	latestCode       int
+	nightlyCode      int
+	compareJSON      string
 	compareCode      int
 	compareAheadByOf map[string]int
 }
@@ -191,13 +191,13 @@ func TestFreshCacheSkipsNetwork(t *testing.T) {
 
 	cache := &Cache{Path: cachePath}
 	if err := cache.Store(UpdateCheckCache{
-		CheckedAt:       now.Add(-1 * time.Hour),
-		LastAttempt:     now.Add(-1 * time.Hour),
-		Channel:         "stable",
-		CurrentVersion:  "0.1.0",
-		LatestVersion:   "v0.2.0",
-		UpdateAvailable: true,
-		ReleaseURL:      "https://github.com/azhe403/wassap-desktop/releases/tag/v0.2.0",
+		CheckedAt:        now.Add(-1 * time.Hour),
+		LastAttempt:      now.Add(-1 * time.Hour),
+		Channel:          "stable",
+		CurrentVersion:   "0.1.0",
+		LatestVersion:    "v0.2.0",
+		UpdateAvailable:  true,
+		ReleaseURL:       "https://github.com/azhe403/wassap-desktop/releases/tag/v0.2.0",
 		DismissedVersion: "v0.2.0",
 	}); err != nil {
 		t.Fatal(err)

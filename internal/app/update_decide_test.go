@@ -38,10 +38,10 @@ func TestResetDownloadStateIfStale(t *testing.T) {
 		wantReset bool
 	}{
 		{
-			name:   "same version staged stays staged",
-			dl:     dlDownloadState{State: "downloaded", StagedPath: "/x/wassap-desktop.exe", StagedSHA: "aaa", StagedVersion: "v0.2.0"},
-			latest: "v0.2.0",
-			wantDL: dlDownloadState{State: "downloaded", StagedPath: "/x/wassap-desktop.exe", StagedSHA: "aaa", StagedVersion: "v0.2.0"},
+			name:      "same version staged stays staged",
+			dl:        dlDownloadState{State: "downloaded", StagedPath: "/x/wassap-desktop.exe", StagedSHA: "aaa", StagedVersion: "v0.2.0"},
+			latest:    "v0.2.0",
+			wantDL:    dlDownloadState{State: "downloaded", StagedPath: "/x/wassap-desktop.exe", StagedSHA: "aaa", StagedVersion: "v0.2.0"},
 			wantReset: false,
 		},
 		{

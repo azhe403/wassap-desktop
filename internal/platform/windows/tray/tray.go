@@ -80,25 +80,25 @@ var (
 	k32                  = syscall.NewLazyDLL("kernel32.dll")
 	procGetModuleHandleW = k32.NewProc("GetModuleHandleW")
 
-	trayUser32               = syscall.NewLazyDLL("user32.dll")
-	procRegisterClassExW     = trayUser32.NewProc("RegisterClassExW")
-	procCreateWindowExW      = trayUser32.NewProc("CreateWindowExW")
-	procDefWindowProcW       = trayUser32.NewProc("DefWindowProcW")
-	procGetMessageW          = trayUser32.NewProc("GetMessageW")
-	procTranslateMessage     = trayUser32.NewProc("TranslateMessage")
-	procDispatchMessageW     = trayUser32.NewProc("DispatchMessageW")
-	procDestroyWindow        = trayUser32.NewProc("DestroyWindow")
-	procCreatePopupMenu      = trayUser32.NewProc("CreatePopupMenu")
-	procAppendMenuW          = trayUser32.NewProc("AppendMenuW")
-	procSetMenuDefaultItem   = trayUser32.NewProc("SetMenuDefaultItem")
-	procTrackPopupMenu       = trayUser32.NewProc("TrackPopupMenu")
-	procDestroyMenu          = trayUser32.NewProc("DestroyMenu")
-	procGetCursorPos         = trayUser32.NewProc("GetCursorPos")
-	procSetForegroundWindow  = trayUser32.NewProc("SetForegroundWindow")
-	procShowWindow           = trayUser32.NewProc("ShowWindow")
-	procPostMessageW         = trayUser32.NewProc("PostMessageW")
+	trayUser32                 = syscall.NewLazyDLL("user32.dll")
+	procRegisterClassExW       = trayUser32.NewProc("RegisterClassExW")
+	procCreateWindowExW        = trayUser32.NewProc("CreateWindowExW")
+	procDefWindowProcW         = trayUser32.NewProc("DefWindowProcW")
+	procGetMessageW            = trayUser32.NewProc("GetMessageW")
+	procTranslateMessage       = trayUser32.NewProc("TranslateMessage")
+	procDispatchMessageW       = trayUser32.NewProc("DispatchMessageW")
+	procDestroyWindow          = trayUser32.NewProc("DestroyWindow")
+	procCreatePopupMenu        = trayUser32.NewProc("CreatePopupMenu")
+	procAppendMenuW            = trayUser32.NewProc("AppendMenuW")
+	procSetMenuDefaultItem     = trayUser32.NewProc("SetMenuDefaultItem")
+	procTrackPopupMenu         = trayUser32.NewProc("TrackPopupMenu")
+	procDestroyMenu            = trayUser32.NewProc("DestroyMenu")
+	procGetCursorPos           = trayUser32.NewProc("GetCursorPos")
+	procSetForegroundWindow    = trayUser32.NewProc("SetForegroundWindow")
+	procShowWindow             = trayUser32.NewProc("ShowWindow")
+	procPostMessageW           = trayUser32.NewProc("PostMessageW")
 	procRegisterWindowMessageW = trayUser32.NewProc("RegisterWindowMessageW")
-	procDestroyIcon           = trayUser32.NewProc("DestroyIcon")
+	procDestroyIcon            = trayUser32.NewProc("DestroyIcon")
 )
 
 // taskbarCreatedMsg is the shell broadcast message sent after Explorer
@@ -177,8 +177,8 @@ type Hooks struct {
 // controller through a global read-write-locked registry keyed on HWND, so
 // the message thread never touches the controller's mutex.
 type Controller struct {
-	mu      sync.Mutex
-	hooks   Hooks
+	mu    sync.Mutex
+	hooks Hooks
 	// appHwnd is read from the tray message thread; atomic so the message
 	// thread never has to wait on the setup goroutine's mutex.
 	appHwnd atomic.Uintptr

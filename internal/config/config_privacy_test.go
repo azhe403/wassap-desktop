@@ -129,13 +129,13 @@ func TestMergePrivacyBlurSettingsTypesAndClamps(t *testing.T) {
 	merged, err := store.MergePrivacyBlurSettings(map[string]any{
 		"enabled":           true,
 		"privacyMode":       "redacted",
-		"blurAmount":        float64(99),   // clamps to 10
-		"inputOpacity":      float64(150),  // clamps to 100
-		"unblurLastNCount":  float64(0),    // clamps to 1
-		"animationDuration": float64(99),   // clamps to 2
-		"unknownKey":        "ignored",     // dropped silently
-		"blurAvatars":       "not-a-bool",  // wrong type: key ignored
-		"blurNames":         false,         // applies
+		"blurAmount":        float64(99),  // clamps to 10
+		"inputOpacity":      float64(150), // clamps to 100
+		"unblurLastNCount":  float64(0),   // clamps to 1
+		"animationDuration": float64(99),  // clamps to 2
+		"unknownKey":        "ignored",    // dropped silently
+		"blurAvatars":       "not-a-bool", // wrong type: key ignored
+		"blurNames":         false,        // applies
 	})
 	if err != nil {
 		t.Fatalf("MergePrivacyBlurSettings() failed: %v", err)

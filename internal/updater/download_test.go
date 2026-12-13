@@ -187,4 +187,3 @@ func TestVerifyFileSHA256(t *testing.T) {
 		t.Error("garbage digest must be an error, not a panic")
 	}
 }
-
