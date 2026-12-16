@@ -1463,6 +1463,12 @@ html, body {
     color: #fff;
 }
 
+/* The power control sits apart from the standard window buttons so it
+   cannot be hit by accident when aiming for minimize. */
+.titlebar-btn-exit {
+    margin-right: 12px;
+}
+
 .titlebar-btn-exit:hover {
     background-color: rgba(234, 67, 53, 0.18);
     color: var(--danger-red);

@@ -27,9 +27,9 @@ export function renderTitleBar(container, { closeToTray } = {}) {
         <header id="titlebar">
             <span class="titlebar-title">Wassap Desktop</span>
             <div class="titlebar-controls">
+                <button class="titlebar-btn titlebar-btn-exit" data-action="exit" title="Quit Wassap Desktop" aria-label="Quit Wassap Desktop">${ICONS.power}</button>
                 <button class="titlebar-btn" data-action="minimise" title="Minimize" aria-label="Minimize">${ICONS.minimise}</button>
                 <button class="titlebar-btn" data-action="maximise" title="Maximize" aria-label="Maximize">${ICONS.maximise}${ICONS.restore}</button>
-                <button class="titlebar-btn titlebar-btn-exit" data-action="exit" title="Quit Wassap Desktop" aria-label="Quit Wassap Desktop">${ICONS.power}</button>
                 <button class="titlebar-btn titlebar-btn-close" data-action="close" title="Close" aria-label="Close">${ICONS.close}</button>
             </div>
         </header>
