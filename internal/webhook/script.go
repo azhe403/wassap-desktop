@@ -169,12 +169,20 @@ const sendMessageJS = `
   }
   function visibleCells() {
     // Search results do not always stay inside #pane-side, so scan the whole
-    // document but only count visible chat-row-ish elements.
+    // document but only count visible chat-row-ish elements. The contact info
+    // drawer and the open conversation are excluded: their list items are not
+    // search results, and clicking one sends the flow off track (the reported
+    // "cannot send while the target's profile is open" bug).
+    var drawer = contactInfoDrawer();
+    var main = document.querySelector('#main');
     var cells = [];
     Array.prototype.forEach.call(
       document.querySelectorAll('[data-testid="cell-frame-container"], [role="listitem"], [role="option"]'),
       function (el) {
-        if (cells.indexOf(el) < 0 && el.offsetParent !== null) cells.push(el);
+        if (cells.indexOf(el) >= 0 || el.offsetParent === null) return;
+        if (drawer && drawer.contains(el)) return;
+        if (main && main.contains(el)) return;
+        cells.push(el);
       }
     );
     return cells;
@@ -247,8 +255,16 @@ const sendMessageJS = `
     } catch (e) { return 'diag-err=' + e; }
   }
   function headerText() {
-    var h = document.querySelector('[data-testid="conversation-info-header-chat-title"]')
-      || document.querySelector('header [title]');
+    // Scope to the conversation header (#main): with the contact info drawer
+    // open, a document-wide 'header [title]' can return the drawer's title and
+    // the wrong-chat verification reads the wrong name.
+    var main = document.querySelector('#main');
+    var h = null;
+    if (main) {
+      h = main.querySelector('[data-testid="conversation-info-header-chat-title"]')
+        || main.querySelector('header [title]');
+    }
+    if (!h) h = document.querySelector('[data-testid="conversation-info-header-chat-title"]');
     return h ? ((h.getAttribute && h.getAttribute('title')) || h.textContent || '').trim() : '';
   }
   function chatJidDigits() {
@@ -309,6 +325,26 @@ const sendMessageJS = `
     return document.querySelector('[data-testid="contact-info-drawer"]')
       || document.querySelector('[data-testid="chat-info-drawer"]')
       || document.querySelector('[data-testid="drawer-right"]');
+  }
+  function findDrawerCloseButton() {
+    var drawer = contactInfoDrawer();
+    if (!drawer) return null;
+    return drawer.querySelector('[data-testid="btn-close"]')
+      || drawer.querySelector('[aria-label="Close"]')
+      || drawer.querySelector('[title="Close"]')
+      || drawer.querySelector('span[data-icon="x"]');
+  }
+  async function closeRightDrawer() {
+    // Reported bug: sending failed while the target's contact info was open.
+    // The drawer has its own list items and header, which pollute row/header
+    // lookups, and it can hide the composer. Close it and wait until it is
+    // really gone before touching the chat.
+    if (!contactInfoDrawer()) return true;
+    keyEscape(document.body);
+    if (await waitFor(function () { return !contactInfoDrawer(); }, 1200, 100)) return true;
+    var btn = findDrawerCloseButton();
+    if (btn) fullClick(btn);
+    return !!(await waitFor(function () { return !contactInfoDrawer(); }, 1500, 100));
   }
   function findMessageAction(root) {
     if (!root) return null;
@@ -413,6 +449,9 @@ const sendMessageJS = `
       // Every guard below compares digit strings with indexOf; indexOf("")
       // always matches, so a digit-free target must fail here, loudly.
       if (!digits(REQ.to)) { post(false, 'to has no digits: ' + REQ.to); return; }
+      // Close the contact info drawer first: an open drawer breaks row and
+      // header lookups and can hide the composer.
+      await closeRightDrawer();
       var search = await waitFor(findSearchInput, 8000, 300);
       if (!search) { post(false, 'search input not found'); return; }
       // Click first: on some WhatsApp versions the search box only becomes an
