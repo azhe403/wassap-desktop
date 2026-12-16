@@ -19,7 +19,7 @@ window.WA_BLUR_RULES.push({
     '[data-testid="msg-notification-container"] div | has:> [data-testid="fmx-card-trust-signals"]',
     '[data-testid="msg-notification-container"] [data-testid*="subtype"]',
     '[data-testid="msg-notification-container"] [data-testid="pinned_message_system_message"]',
-    '[data-testid="msg-notification-container"] > div:has(false)',
+    // NOTE: aria-label="Close" is locale-dependent (English WhatsApp Web)
     '[role="button"][aria-label="Close"] | up:1 | find:> div:nth-child(2) | has:span',
     '[data-testid="media-caption"]',
     'span[data-testid="selectable-text"] | closest:div | has:[data-testid="link-preview-container"]',

@@ -4,6 +4,37 @@
    ========================================================================== */
 
 window.WAPanel = window.WAPanel || {};
+
+window.WAPanel.isContextValid = function () {
+  try {
+    return Boolean(chrome?.runtime?.id);
+  } catch {
+    return false;
+  }
+};
+
+window.WAPanel.safeStorageGet = function (defaults, callback) {
+  if (!window.WAPanel.isContextValid()) return;
+  try {
+    chrome.storage.local.get(defaults, callback);
+  } catch {
+    // Extension context invalidated after reload/update
+  }
+};
+
+window.WAPanel.safeStorageSet = function (items, callback) {
+  if (!window.WAPanel.isContextValid()) return;
+  try {
+    if (callback) {
+      chrome.storage.local.set(items, callback);
+    } else {
+      chrome.storage.local.set(items);
+    }
+  } catch {
+    // Extension context invalidated after reload/update
+  }
+};
+
 window.WAPanel.DEFAULT_SETTINGS = {
   enabled: true,
   blurAmount: 3,
@@ -53,6 +84,9 @@ window.WAPanel.isShortcutMatch = function (event, shortcut, targetId = 'default'
 
   // --- Sequential Chord Mode (e.g. G then B within 600ms) ---
   if (mode === 'chord') {
+    if (event.ctrlKey || event.altKey || event.metaKey) return false;
+    if (!event.code) return false;
+
     const target = event.target;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
       return false;
@@ -65,14 +99,15 @@ window.WAPanel.isShortcutMatch = function (event, shortcut, targetId = 'default'
 
     const now = Date.now();
     const [firstCode, secondCode] = shortcut.keys;
+    const eventCodeLower = event.code.toLowerCase();
 
-    if (state.lastCode === firstCode && (now - state.time < 600) && event.code.toLowerCase() === secondCode.toLowerCase()) {
+    if (state.lastCode === firstCode && (now - state.time < 600) && eventCodeLower === secondCode.toLowerCase()) {
       state.lastCode = null;
       state.time = 0;
       return true;
     }
 
-    if (event.code.toLowerCase() === firstCode.toLowerCase()) {
+    if (eventCodeLower === firstCode.toLowerCase()) {
       state.lastCode = firstCode;
       state.time = now;
       return false;
@@ -191,35 +226,42 @@ function buildCSS(settings) {
 
     const hoverFilterTransition = !hasAnimation
       ? 'transition: none !important;'
-      : `transition-property: filter, color, background-color !important; transition-duration: ${duration}s !important; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;`;
+      : `transition-property: filter !important; transition-duration: ${duration}s !important; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;`;
 
-    const redactedCSS = `
+    const redactedFilterCSS = `
       filter: brightness(0) !important;
-      color: #000 !important;
-      background-color: #000 !important;
       will-change: filter !important;
     `;
-    const redactedHoverCSS = `
-      filter: none !important;
-      color: unset !important;
-      background-color: unset !important;
+    const redactedColorCSS = `
+      color: #000 !important;
+      background-color: #000 !important;
     `;
     const blurCSS = `
       filter: blur(${blurValue}) !important;
       will-change: filter !important;
     `;
-    const blurHoverCSS = `filter: none !important;`;
+    const revealFilterCSS = `filter: none !important;`;
 
     css += `
     ${blurSelectors} {
-      ${isRedacted ? redactedCSS : blurCSS}
+      ${isRedacted ? redactedFilterCSS : blurCSS}
       transition: none !important;
     }
     ${hoverSelectors},
     ${overrideSelectors} {
-      ${isRedacted ? redactedHoverCSS : blurHoverCSS}
+      ${revealFilterCSS}
       ${hoverFilterTransition}
     }`;
+
+    // Apply solid black color/background only while NOT hovered so WhatsApp's
+    // original colors are preserved on hover instead of clobbered with 'unset'.
+    if (isRedacted) {
+      const redactedNonHoverSelectors = scopedTargets.map(t => `${t}:not(:hover)`).join(',\n');
+      css += `
+      ${redactedNonHoverSelectors} {
+        ${redactedColorCSS}
+      }`;
+    }
 
     // --- hoverParentTargets: blur a child, unblur when PARENT is hovered ---
     if (rule.hoverParentTargets && rule.hoverParentTargets.length > 0) {
@@ -228,13 +270,20 @@ function buildCSS(settings) {
         const childHover = `${scope} ${hoverParent}:hover:not(.wa-unblur-override):not(.wa-unblur-override *) ${child}`;
         css += `
         ${childBlur} {
-          ${isRedacted ? redactedCSS : blurCSS}
+          ${isRedacted ? redactedFilterCSS : blurCSS}
           transition: none !important;
         }
         ${childHover} {
-          ${isRedacted ? redactedHoverCSS : blurHoverCSS}
+          ${revealFilterCSS}
           ${hoverFilterTransition}
         }`;
+        if (isRedacted) {
+          const childRedactedNonHover = `${scope} ${hoverParent}:not(:hover):not(.wa-unblur-override):not(.wa-unblur-override *) ${child}`;
+          css += `
+          ${childRedactedNonHover} {
+            ${redactedColorCSS}
+          }`;
+        }
       }
     }
 
@@ -270,7 +319,7 @@ function injectCSS(css) {
 function applySettings(settings) {
   if (settings.unblurLastNCount !== undefined && settings.unblurLastNCount > 10) {
     settings.unblurLastNCount = 10;
-    chrome.storage.local.set({ unblurLastNCount: 10 });
+    window.WAPanel.safeStorageSet({ unblurLastNCount: 10 });
   }
   const prevSettings = currentSettings;
   currentSettings = settings;
@@ -291,12 +340,15 @@ function applySettings(settings) {
   root.classList.toggle('wa-privacy-enabled', isEnabled);
 
   // 3. Fast-path: Only rebuild stylesheet if toggles, rules, or animation settings changed
+  const rulesChanged = !prevSettings ||
+    window.WA_BLUR_RULES.some(r => prevSettings[r.key] !== settings[r.key]);
+
   const needsCSSRebuild = !prevSettings ||
     prevSettings.enabled !== settings.enabled ||
     prevSettings.privacyMode !== settings.privacyMode ||
     prevSettings.animation !== settings.animation ||
     prevSettings.animationDuration !== settings.animationDuration ||
-    window.WA_BLUR_RULES.some(r => prevSettings[r.key] !== settings[r.key]);
+    rulesChanged;
 
   if (needsCSSRebuild) {
     injectCSS(isEnabled ? buildCSS(settings) : '');
@@ -310,6 +362,9 @@ function applySettings(settings) {
 
   if (needsObserverUpdate) {
     manageUnblurObserver(settings);
+  } else if (isEnabled && rulesChanged) {
+    // Re-tag JS pipeline targets immediately when an individual rule is toggled ON
+    applyJsTargets();
   }
 }
 
@@ -424,44 +479,49 @@ function evaluatePipeline(targetStr) {
       return Array.from(elements);
     }
 
+    const seen = new Set();
     elements.forEach(el => {
-      let current = el;
-      let isValid = true;
-      let finalTargets = [current];
+      let currentNodes = [el];
 
       for (const cmd of commands) {
-        if (!current || !isValid) break;
+        if (currentNodes.length === 0) break;
 
         const colonIdx = cmd.indexOf(':');
         const action = colonIdx > -1 ? cmd.substring(0, colonIdx).trim() : cmd.trim();
         const value = colonIdx > -1 ? cmd.substring(colonIdx + 1).trim() : '';
 
         if (action === 'closest') {
-          current = current.closest(value);
-          finalTargets = [current];
+          currentNodes = currentNodes.map(n => n.closest(value)).filter(Boolean);
         } else if (action === 'up') {
-          const steps = parseInt(value) || 1;
-          for (let i = 0; i < steps; i++) {
-            if (current) current = current.parentElement;
-          }
-          finalTargets = [current];
+          const steps = parseInt(value, 10) || 1;
+          currentNodes = currentNodes.map(n => {
+            let cur = n;
+            for (let i = 0; i < steps && cur; i++) {
+              cur = cur.parentElement;
+            }
+            return cur;
+          }).filter(Boolean);
         } else if (action === 'find') {
-          let queryValue = value;
-          if (queryValue.startsWith('>')) queryValue = `:scope ${queryValue}`;
-          finalTargets = Array.from(current.querySelectorAll(queryValue));
+          const queryValue = value.startsWith('>') ? `:scope ${value}` : value;
+          const nextNodes = [];
+          for (const n of currentNodes) {
+            nextNodes.push(...n.querySelectorAll(queryValue));
+          }
+          currentNodes = nextNodes;
         } else if (action === 'has') {
-          let queryValue = value;
-          if (queryValue.startsWith('>')) queryValue = `:scope ${queryValue}`;
-          if (!current.querySelector(queryValue)) isValid = false;
+          const queryValue = value.startsWith('>') ? `:scope ${value}` : value;
+          currentNodes = currentNodes.filter(n => Boolean(n.querySelector(queryValue)));
         } else if (action === 'not-has') {
-          let queryValue = value;
-          if (queryValue.startsWith('>')) queryValue = `:scope ${queryValue}`;
-          if (current.querySelector(queryValue)) isValid = false;
+          const queryValue = value.startsWith('>') ? `:scope ${value}` : value;
+          currentNodes = currentNodes.filter(n => !n.querySelector(queryValue));
         }
       }
 
-      if (isValid && current && finalTargets.length > 0) {
-        results.push(...finalTargets.filter(t => t != null));
+      for (const node of currentNodes) {
+        if (node && !seen.has(node)) {
+          seen.add(node);
+          results.push(node);
+        }
       }
     });
   } catch (e) {
@@ -603,7 +663,7 @@ function manageUnblurObserver(settings) {
 // ---------------------------------------------------------------------------
 
 // Load and apply on page start
-chrome.storage.local.get(window.WAPanel.DEFAULT_SETTINGS, applySettings);
+window.WAPanel.safeStorageGet(window.WAPanel.DEFAULT_SETTINGS, applySettings);
 
 // 1. Message from popup (immediate, low-latency path)
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -616,7 +676,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 // 2. Storage change (sync path — covers keyboard shortcut + cross-tab changes)
 chrome.storage.onChanged.addListener((_changes, areaName) => {
   if (areaName === 'local') {
-    chrome.storage.local.get(window.WAPanel.DEFAULT_SETTINGS, applySettings);
+    window.WAPanel.safeStorageGet(window.WAPanel.DEFAULT_SETTINGS, applySettings);
   }
 });
 
@@ -627,6 +687,6 @@ window.addEventListener('keydown', (event) => {
   if (window.WAPanel?.isShortcutMatch(event, shortcut, 'shield')) {
     event.preventDefault();
     const isEnabled = currentSettings?.enabled !== undefined ? currentSettings.enabled : window.WAPanel.DEFAULT_SETTINGS.enabled;
-    chrome.storage.local.set({ enabled: !isEnabled });
+    window.WAPanel.safeStorageSet({ enabled: !isEnabled });
   }
 }, true);

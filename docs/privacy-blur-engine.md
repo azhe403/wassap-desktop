@@ -6,7 +6,7 @@ procedure for syncing a new upstream version. Read this before touching anything
 
 The engine is MIT-licensed upstream: [WhatsApp Privacy Blur](https://addons.mozilla.org/en-US/firefox/addon/whatsapp-privacy-blur/) by
 Nyihui, source at [Nyihui/WhatsappPrivacyBlur-Extension](https://github.com/Nyihui/WhatsappPrivacyBlur-Extension).
-The version vendored here is **v3.2.0 @ `82cc20e`** (2026-11-14). Its files are copied
+The version vendored here is **v3.2.1 @ `dcbab84`** (2026-12-12). Its files are copied
 **byte-for-byte** — no edits, no formatting, no "small fixes". All adaptation lives in
 our own `assets/adapter.js`.
 

@@ -57,6 +57,7 @@ window.WA_BLUR_RULES.push(
       //  Conversation Panel - Reactions
       'div:has( > [data-testid="reaction-count-header"]) > div:last-child [data-testid*="list-item-"] [data-testid="reactions-details-cell-me"] > div:first-child div | has:> img',
       'div:has( > [data-testid="reaction-count-header"]) > div:last-child [data-testid*="list-item-"] [data-testid="reactions-details-cell-not-me"] > div:first-child div | has:> img',
+      'div[data-testid="reactions-details-cell-not-me"] div | has:> div > div[data-testid="profile-first-initial"]',
 
       //  Right Sidebar - Chat Info Drawer
       '[data-testid="chat-info-drawer"] > :nth-child(2) [class*="html-span"] | has:img',
