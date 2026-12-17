@@ -33,6 +33,8 @@ func (f *fakeSendHost) EvalAll(string)                                         {
 func (f *fakeSendHost) SetPrivacyDelegate(func() string, func(map[string]any)) {}
 func (f *fakeSendHost) SetAvatarDelegate(func(browser.ProfileID, string))      {}
 func (f *fakeSendHost) SetSmartRAMSaver(bool)                                  {}
+func (f *fakeSendHost) ProbeHealth()                                           {}
+
 func (f *fakeSendHost) SetSendResultDelegate(fn func(browser.ProfileID, string, bool, string, string)) {
 	f.delegate = fn
 }

@@ -601,6 +601,11 @@ type Session struct {
 
 	aliveMu sync.Mutex
 	alive   bool
+
+	// recoverMu guards the bounded automatic reload bookkeeping for a blank
+	// page or a dead render process (see recovery.go).
+	recoverMu      sync.Mutex
+	recoverLimiter recoverLimiter
 }
 
 // Profile implements browser.Session.

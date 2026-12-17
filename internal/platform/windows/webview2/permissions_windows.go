@@ -263,6 +263,19 @@ func wireNotificationClickMessage(s *Session, c *edge.Chromium) {
 					hook(profile, reqID, ok, errMsg, chat)
 				}()
 			}
+		case "health":
+			// The watchdog probed the page: a healthy page resets the reload
+			// limiter, a completed-but-blank one triggers a bounded reload.
+			ok, _ := msg.Values["ok"].(bool)
+			ready, _ := msg.Values["readyState"].(string)
+			if ok {
+				s.noteHealthyPage()
+				return
+			}
+			log.Printf("webview2: page health check failed for %s (readyState=%s)", s.profile, ready)
+			if ready == "complete" || ready == "error" {
+				s.autoRecover("blank page")
+			}
 		case "avatar-update":
 			hook := s.host.avatarOnUpdate()
 			dataURI, _ := msg.Values["dataUrl"].(string)

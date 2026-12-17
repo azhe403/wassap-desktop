@@ -51,6 +51,7 @@ type HostController interface {
 	SetActiveSession(id browser.ProfileID)
 	EvalAll(script string)
 	EvalOne(id browser.ProfileID, script string) error
+	ProbeHealth()
 	SetPrivacyDelegate(prelude func() string, onWrite func(map[string]any))
 	SetAvatarDelegate(onUpdate func(browser.ProfileID, string))
 	SetSendResultDelegate(fn func(browser.ProfileID, string, bool, string, string))
@@ -890,6 +891,8 @@ func (a *App) startup(ctx context.Context) {
 	go a.updateOnStartup(ctx)
 	// Smart RAM saver periodically trims background sessions when system RAM load is high.
 	go a.smartRAMSaverLoop(ctx)
+	// Health probe: a silently blanked WhatsApp view reloads itself (bounded).
+	go a.healthProbeLoop(ctx)
 	// Disk guard clears regenerable caches when the app volume nears full
 	// and the user enabled it in settings (default off).
 	go a.diskGuardLoop(ctx)

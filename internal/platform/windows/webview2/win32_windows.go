@@ -316,6 +316,13 @@ func (s *Session) setUpWebView() error {
 		err = processFailureError(s.profile, kind)
 		report(err)
 		s.emit(EventProcessFailed, err)
+		// A dead renderer or GPU leaves the view blank; reload with the
+		// bounded recovery. A dead browser process is different: the whole
+		// WebView is gone and has to be recreated, so reloading is pointless
+		// and only the report remains.
+		if kind != edge.COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED {
+			s.autoRecover("process failed")
+		}
 	}
 	c.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, args *edge.ICoreWebView2NavigationCompletedEventArgs) {
 		// Navigation failures are reported by the page itself; only the engine
@@ -326,6 +333,7 @@ func (s *Session) setUpWebView() error {
 		if ok, err := IsSuccess(args); err == nil && !ok {
 			status, _ := WebErrorStatus(args)
 			s.emit(EventProcessFailed, fmt.Errorf("webview2: %s did not load the start page (web error %d)", s.profile, status))
+			s.autoRecover("navigation failed")
 			return
 		}
 		// Inject the engine at NavigationCompleted instead of relying on

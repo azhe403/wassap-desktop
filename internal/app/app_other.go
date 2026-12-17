@@ -31,6 +31,8 @@ func (s *stubHost) SetActiveSession(id browser.ProfileID) {}
 
 func (s *stubHost) EvalAll(script string) {}
 
+func (s *stubHost) ProbeHealth() {}
+
 func (s *stubHost) EvalOne(browser.ProfileID, string) error {
 	return errors.New("platform not supported yet in Pecut 2")
 }

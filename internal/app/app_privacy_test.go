@@ -38,6 +38,8 @@ func (f *fakeHost) SetAvatarDelegate(func(browser.ProfileID, string)) {}
 
 func (f *fakeHost) EvalOne(browser.ProfileID, string) error { return nil }
 
+func (f *fakeHost) ProbeHealth() {}
+
 func (f *fakeHost) SetSendResultDelegate(func(browser.ProfileID, string, bool, string, string)) {}
 
 func (f *fakeHost) SetSmartRAMSaver(bool) {}
