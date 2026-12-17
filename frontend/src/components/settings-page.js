@@ -404,7 +404,7 @@ export function renderSettingsPage(container, handlers = {}) {
                     <div class="settings-toggle-text">
                         <span class="settings-toggle-title">WhatsApp Privacy Blur <span class="settings-license-chip">MIT</span></span>
                         <span class="settings-toggle-desc">
-                            The engine behind Privacy Blur. by Nyihui — WhatsappPrivacyBlur-Extension, v3.2.0 @ 82cc20e, vendored unmodified.
+                            The engine behind Privacy Blur. by Nyihui — WhatsappPrivacyBlur-Extension, v3.2.1 @ dcbab84, vendored unmodified.
                         </span>
                     </div>
                     <a class="settings-notice-link" href="https://github.com/Nyihui/WhatsappPrivacyBlur-Extension" data-open-url="https://github.com/Nyihui/WhatsappPrivacyBlur-Extension">Source</a>

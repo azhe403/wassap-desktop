@@ -101,17 +101,17 @@ chords. In our build, only `Alt+/` (master toggle) is live. It flips `enabled` t
 
 ## 4. Our adapter contract
 
-These are the **only** `chrome.*` callsites in upstream v3.2.0 (line numbers in
+These are the **only** `chrome.*` callsites in upstream v3.2.1 (line numbers in
 `assets/upstream/content.js`). On sync, re-run the grep and compare:
 
 | Line | Upstream call | Our implementation |
 |---|---|---|
-| 273 | `chrome.storage.local.set({ unblurLastNCount: 10 })` | Merges into boot, fires `onChanged`, posts `privacy-blur-set` (a no-op clamp from our UI, terminates harmlessly). |
-| 606 | `chrome.storage.local.get(DEFAULT_SETTINGS, applySettings)` | Object-defaults merge: keys come from the defaults object; `boot[key]` wins when present, including `false`/`0`. |
-| 609 | `chrome.runtime.onMessage.addListener(...)` | No-op sink (the add-on's popup is not vendored; nothing publishes to it). |
-| 617 | `chrome.storage.onChanged.addListener(...)` | Registers a listener; fired by our fake `set`. |
-| 619 | `chrome.storage.local.get(...)` again | Same as above. |
-| 630 | `chrome.storage.local.set({ enabled: !isEnabled })` | Merges and posts `{kind:'privacy-blur-set', values:{enabled:...}}` via `window.chrome.webview.postMessage`. |
+| 10 | `chrome?.runtime?.id` (inside `WAPanel.isContextValid`) | Adapter sets a non-empty `chrome.runtime.id` sentinel; WebView2 has no extension runtime, and without it every storage call below is skipped. |
+| 19 | `chrome.storage.local.get(defaults, callback)` | Object-defaults merge: keys come from the defaults object; `boot[key]` wins when present, including `false`/`0`. |
+| 29 | `chrome.storage.local.set(items, callback)` | Merges into boot, fires `onChanged`, posts `privacy-blur-set` (e.g. the unblur-last-N clamp), then calls back. |
+| 31 | `chrome.storage.local.set(items)` | Same merge without a callback (e.g. `enabled` from `Alt+/`). |
+| 669 | `chrome.runtime.onMessage.addListener(...)` | No-op sink (the add-on's popup is not vendored; nothing publishes to it). |
+| 677 | `chrome.storage.onChanged.addListener(...)` | Registers a listener; fired by our fake `set`. |
 
 Additional adapter responsibilities:
 

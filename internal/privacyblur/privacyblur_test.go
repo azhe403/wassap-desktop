@@ -61,6 +61,16 @@ func TestPreludePrimesInitialDOM(t *testing.T) {
 	}
 }
 
+// Upstream v3.2.1 gates every storage call on Boolean(chrome.runtime.id).
+// WebView2 has no extension runtime, so the adapter must supply a sentinel id
+// or the engine never starts.
+func TestAdapterProvidesRuntimeID(t *testing.T) {
+	pre := PreludeScript(`{"enabled":true}`)
+	if !strings.Contains(pre, "window.chrome.runtime.id = 'wassap-desktop-adapter';") {
+		t.Fatal("adapter lost chrome.runtime.id - upstream isContextValid() would skip all storage access")
+	}
+}
+
 func TestUpstreamSentinels(t *testing.T) {
 	cj, err := os.ReadFile(filepath.Join("assets", "upstream", "content.js"))
 	if err != nil {

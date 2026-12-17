@@ -65,6 +65,12 @@
     addListener: function (fn) { if (typeof fn === 'function') changedListeners.push(fn); }
   };
   window.chrome.runtime = window.chrome.runtime || {};
+  if (!window.chrome.runtime.id) {
+    // Upstream v3.2.1 gates every storage call on Boolean(chrome.runtime.id)
+    // (WAPanel.isContextValid). WebView2 has no extension runtime, so provide
+    // a non-empty sentinel; the storage shims above are the real API.
+    window.chrome.runtime.id = 'wassap-desktop-adapter';
+  }
   if (!window.chrome.runtime.onMessage) {
     window.chrome.runtime.onMessage = { addListener: function () {} };
   }

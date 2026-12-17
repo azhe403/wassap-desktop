@@ -100,7 +100,7 @@ The target account's session must already be open in the app. The webhook waits 
 
 The privacy blur engine is adapted from **WhatsApp Privacy Blur** by Nyihui —
 [Firefox Add-on](https://addons.mozilla.org/en-US/firefox/addon/whatsapp-privacy-blur/) · [source](https://github.com/Nyihui/WhatsappPrivacyBlur-Extension) — MIT licensed.
-Its selector library and blur engine are vendored **unmodified** under `internal/privacyblur/assets/upstream/` (v3.2.0 @ `82cc20e`); Wassap Desktop adds its own adapter (`assets/adapter.js`) and native controls instead of the add-on's in-page panel.
+Its selector library and blur engine are vendored **unmodified** under `internal/privacyblur/assets/upstream/` (v3.2.1 @ `dcbab84`); Wassap Desktop adds its own adapter (`assets/adapter.js`) and native controls instead of the add-on's in-page panel.
 
 ## Supported Platforms
 
