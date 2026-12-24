@@ -1,6 +1,6 @@
 # Wassap Desktop
 
-A multi-account WhatsApp Web desktop application built with **Wails v2.17.0**, **Go**, and **Vanilla HTML/CSS/JS** on Windows, using native **WebView2** engine bindings for fully isolated, persistent browser profiles.
+A multi-account WhatsApp Web desktop application built with **Wails v2.17.0**, **Go**, and **Vanilla HTML/CSS/JS** for Windows and Linux, using native **WebView2** and **WebKitGTK** engine bindings for fully isolated, persistent browser profiles.
 
 ## Features
 
@@ -56,6 +56,13 @@ Run `wails dev` for live hot-reloading during development.
 wails build
 ```
 
+On Linux, install the GTK and WebKitGTK headers first and select WebKitGTK 4.1:
+
+```bash
+sudo apt-get install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+wails build -tags webkit2_41
+```
+
 ## Updating
 
 Wassap Desktop can check the [GitHub Releases](https://github.com/azhe403/wassap-desktop/releases) page for newer builds and apply them in place — no reinstall needed.
@@ -71,7 +78,8 @@ Wassap Desktop can check the [GitHub Releases](https://github.com/azhe403/wassap
 ## Testing
 
 ```bash
-go test ./...
+go test ./...                                       # Windows
+xvfb-run dbus-run-session go test -tags webkit2_41 ./...  # Linux
 cd frontend && npm run build
 ```
 
@@ -104,4 +112,5 @@ Its selector library and blur engine are vendored **unmodified** under `internal
 
 ## Supported Platforms
 
-Windows 10/11 with WebView2 Runtime installed.
+- **Windows 10/11** with WebView2 Runtime installed.
+- **Linux** (X11 or Wayland) with GTK 3 and WebKitGTK 4.1. Sessions, account switching and profile isolation work. Not available yet: tray icon (Close to Tray), Start at Login, Smart RAM Saver, Disk Guard, memory statistics, saved window position and auto-update. The REST API console opens in the default browser.
