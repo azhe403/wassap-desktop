@@ -697,6 +697,7 @@ html, body {
     gap: 0.25rem;
     justify-content: flex-end;
 }
+.privacy-sched-btn,
 .privacy-sched-preset,
 .privacy-sched-day {
     padding: 0.2rem 0.55rem;
@@ -715,6 +716,63 @@ html, body {
 }
 .privacy-sched-days-row { display: none; }
 .privacy-sched-days-custom .privacy-sched-days-row { display: flex; }
+
+.privacy-sched-times {
+    align-items: flex-start;
+    cursor: default;
+}
+.privacy-sched-times-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+#privacy-sched-windows {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+.privacy-sched-window {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+.privacy-sched-window label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.privacy-sched-time {
+    padding: 4px 8px;
+    background: transparent;
+    border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+    border-radius: 6px;
+    color: var(--text-primary);
+    color-scheme: dark;
+    font: inherit;
+}
+.privacy-sched-window.invalid .privacy-sched-time { border-color: var(--danger-red); }
+.privacy-sched-time:focus-visible,
+.privacy-sched-btn:focus-visible,
+.privacy-sched-preset:focus-visible,
+.privacy-sched-day:focus-visible {
+    outline: 2px solid var(--accent-active);
+    outline-offset: 1px;
+}
+.privacy-sched-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.privacy-sched-error {
+    margin: 0;
+    color: var(--danger-red);
+    font-size: 12px;
+}
 
 .settings-shell {
     display: flex;

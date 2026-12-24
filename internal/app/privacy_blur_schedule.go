@@ -53,7 +53,13 @@ func (a *App) reconcileScheduleLocked(now time.Time, cfg config.PrivacyBlurConfi
 		a.schedInitialized = false
 		return
 	}
-	want := scheduleActiveNow(now, sched.On, sched.Off, sched.Days)
+	want := false
+	for _, w := range sched.Windows {
+		if scheduleActiveNow(now, w.On, w.Off, sched.Days) {
+			want = true
+			break
+		}
+	}
 	if !a.schedInitialized || want != a.schedLastApplied {
 		// Only record the transition after the write succeeds. A failed merge
 		// must leave lastApplied untouched so the next tick retries.
@@ -102,8 +108,8 @@ func parseHHMM(s string) (hhmm, bool) {
 	return hhmm{hh: h, mm: m}, true
 }
 
-// scheduleActiveNow reports whether `now` (local time) falls inside any
-// candidate window whose ON day is selected. ON inclusive, OFF exclusive. If
+// scheduleActiveNow evaluates a single time window: it reports whether `now`
+// (local time) falls inside it for any selected ON day. ON inclusive, OFF exclusive. If
 // Off <= On, the window spills into the next day (overnight); On == Off is a
 // 24-hour window. A window keeps running into the next day even if that day
 // isn't selected. Invalid times or empty days => false.

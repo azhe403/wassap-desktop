@@ -6,9 +6,13 @@
  * @param {HTMLElement} container
  * @param {Object} handlers - { onCloseToTrayChange, onSmartRAMSaverChange, onDiskGuardChange, onAutoStartChange, onRESTAPIChange, onPrivacyBlurChange, privacyBlur }
  */
+import { findOverlap, sortWindows, suggestWindow } from '../utils/schedule-windows.mjs';
 import { versionLabel } from '../utils/version-label.mjs';
 
 let settingsActivePanel = 'general';
+// The settings object the page renders and edits; replaced on every
+// privacy-blur:changed event and after every save.
+let privacy = null;
 let schedCustomPreset = false; // UI-only: Custom schedule preset is selected
 let installedBuildDate = ''; // cached from GetVersion() so the comparison can fill in either order
 
@@ -293,13 +297,13 @@ export function renderSettingsPage(container, handlers = {}) {
                             <button type="button" class="privacy-sched-day" data-day="6">Sat</button>
                         </div>
                     </div>
-                    <div class="settings-toggle-row" style="cursor: default;">
-                        <div class="settings-toggle-text">
-                            <span class="settings-toggle-title">On</span>
+                    <div class="settings-toggle-row privacy-sched-times">
+                        <span class="settings-toggle-title">Times</span>
+                        <div class="privacy-sched-times-body">
+                            <div id="privacy-sched-windows" role="group" aria-label="Times"></div>
+                            <p id="privacy-sched-error" class="privacy-sched-error" role="alert" hidden></p>
+                            <button type="button" id="btn-privacy-sched-add" class="privacy-sched-btn">Add time range</button>
                         </div>
-                        <input id="setting-privacy-sched-on" class="settings-input" type="time" />
-                        <span class="settings-toggle-title" style="margin-left: 0.5rem;">Off</span>
-                        <input id="setting-privacy-sched-off" class="settings-input" type="time" />
                     </div>
             </div>
         </section>
@@ -798,28 +802,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     const privacyLastNCount = container.querySelector('#setting-privacy-lastn-count');
     const privacyModeButtons = container.querySelectorAll('.privacy-mode-btn');
 
-    // The settings object the page renders and mutates locally; replaced on
-    // every blur:changed event and on every successful save.
-    let privacy = handlers.privacyBlur || null;
-
-    function applyPrivacy(settings) {
-        privacy = settings;
-        updatePrivacyBlurControls(settings);
-    }
+    privacy = handlers.privacyBlur || null;
 
     async function commitPrivacy(next) {
-        if (handlers.onPrivacyBlurChange) {
-            const ok = await handlers.onPrivacyBlurChange(next);
-            if (ok === false && api && api.GetPrivacyBlurSettings) {
-                // Revert the optimistic UI to what the backend actually stored.
-                try {
-                    applyPrivacy(await api.GetPrivacyBlurSettings());
-                } catch (err) {
-                    console.error('Failed to re-read privacy blur settings:', err);
-                }
-            } else if (ok !== false) {
-                applyPrivacy(next);
-            }
+        if (!handlers.onPrivacyBlurChange) return;
+        privacy = next; // a second edit made before this save returns builds on it
+        await handlers.onPrivacyBlurChange(next);
+        // Show what the backend stored: a failed save reverts, and a schedule
+        // edit can flip `enabled`.
+        if (!api || !api.GetPrivacyBlurSettings) return;
+        try {
+            updatePrivacyBlurControls(await api.GetPrivacyBlurSettings());
+        } catch (err) {
+            console.error('Failed to re-read privacy blur settings:', err);
         }
     }
 
@@ -886,7 +881,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
     if (api && api.GetPrivacyBlurSettings) {
         api.GetPrivacyBlurSettings().then((s) => {
-            applyPrivacy(s);
+            updatePrivacyBlurControls(s);
         }).catch((err) => {
             console.error('Failed to load privacy blur settings:', err);
         });
@@ -894,14 +889,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     // --- Privacy Blur schedule ----------------------------------------
     const schedEnabled = container.querySelector('#setting-privacy-schedule-enabled');
-    const schedOn = container.querySelector('#setting-privacy-sched-on');
-    const schedOff = container.querySelector('#setting-privacy-sched-off');
+    const schedWindows = container.querySelector('#privacy-sched-windows');
+    const schedAdd = container.querySelector('#btn-privacy-sched-add');
     const schedPresetBtns = container.querySelectorAll('.privacy-sched-preset');
     const schedDayBtns = container.querySelectorAll('.privacy-sched-day');
 
     function currentSchedule() {
-        const base = (privacy && privacy.schedule) || { enabled: false, on: '09:00', off: '17:00', days: [1, 2, 3, 4, 5] };
-        return { enabled: !!base.enabled, on: base.on || '09:00', off: base.off || '17:00', days: Array.isArray(base.days) ? base.days.slice() : [1, 2, 3, 4, 5] };
+        const base = (privacy && privacy.schedule) || {};
+        return {
+            enabled: !!base.enabled,
+            windows: Array.isArray(base.windows) && base.windows.length ? base.windows : [{ on: '09:00', off: '17:00' }],
+            days: Array.isArray(base.days) ? base.days.slice() : [1, 2, 3, 4, 5],
+        };
     }
     function commitSchedule(patch) {
         if (!privacy) return;
@@ -910,8 +909,49 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (schedEnabled) {
         schedEnabled.addEventListener('change', () => commitSchedule({ enabled: schedEnabled.checked }));
     }
-    if (schedOn) schedOn.addEventListener('change', () => commitSchedule({ on: schedOn.value || '09:00' }));
-    if (schedOff) schedOff.addEventListener('change', () => commitSchedule({ off: schedOff.value || '17:00' }));
+    // The rows themselves are the draft. A time input fires `change` on every
+    // keystroke, so rows are checked, sorted and saved once focus leaves the
+    // row; otherwise they would jump around or report overlaps mid-typing.
+    function settleWindows() {
+        const windows = readScheduleRows(schedWindows);
+        if (!showScheduleError(schedWindows, windows)) return;
+        const sorted = sortWindows(windows);
+        if (JSON.stringify(sorted) !== JSON.stringify(sortWindows(currentSchedule().windows))) {
+            commitSchedule({ windows: sorted });
+        }
+        renderScheduleWindows(schedWindows, sorted);
+    }
+    if (schedWindows && schedAdd) {
+        schedWindows.addEventListener('focusout', (event) => {
+            const row = event.target.closest('.privacy-sched-window');
+            // Wait for focus to land. Switching app windows keeps activeElement
+            // in the row, so it does not count as leaving.
+            setTimeout(() => {
+                if (row && row.isConnected && !row.contains(document.activeElement)) settleWindows();
+            }, 0);
+        });
+        schedWindows.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && event.target.matches('input')) event.target.blur();
+        });
+        schedWindows.addEventListener('click', (event) => {
+            const btn = event.target.closest('.privacy-sched-remove');
+            if (!btn) return;
+            btn.closest('.privacy-sched-window').remove();
+            updateScheduleRowButtons(schedWindows);
+            schedAdd.focus();
+            settleWindows();
+        });
+        schedAdd.addEventListener('click', () => {
+            const windows = readScheduleRows(schedWindows);
+            if (!showScheduleError(schedWindows, windows)) return;
+            const added = suggestWindow(windows);
+            if (!added) return;
+            const row = scheduleRow(added);
+            schedWindows.appendChild(row);
+            updateScheduleRowButtons(schedWindows);
+            row.querySelector('input').focus();
+        });
+    }
     schedPresetBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
             const kind = btn.getAttribute('data-preset');
@@ -1228,6 +1268,70 @@ export function renderUpdateStatus(container, s) {
     }
 }
 
+function scheduleRow({ on, off }) {
+    const row = document.createElement('div');
+    row.className = 'privacy-sched-window';
+    row.innerHTML = `
+        <label>On <input class="privacy-sched-time" data-edge="on" type="time" /></label>
+        <label>Off <input class="privacy-sched-time" data-edge="off" type="time" /></label>
+        <button type="button" class="privacy-sched-btn privacy-sched-remove">Remove</button>
+    `;
+    row.querySelector('[data-edge="on"]').value = on;
+    row.querySelector('[data-edge="off"]').value = off;
+    return row;
+}
+
+function readScheduleRows(list) {
+    return Array.from(list.querySelectorAll('.privacy-sched-window'), (row) => ({
+        on: row.querySelector('[data-edge="on"]').value,
+        off: row.querySelector('[data-edge="off"]').value,
+    }));
+}
+
+/** At least one range must stay, and a fully covered day has no room to add. */
+function updateScheduleRowButtons(list) {
+    const windows = readScheduleRows(list);
+    list.querySelectorAll('.privacy-sched-remove').forEach((btn) => {
+        btn.hidden = windows.length < 2;
+    });
+    const complete = windows.every((w) => w.on && w.off);
+    document.querySelector('#btn-privacy-sched-add').disabled = complete && !suggestWindow(windows);
+}
+
+/**
+ * Marks incomplete or overlapping rows and explains why they are not saved.
+ * Returns true when the rows can be saved.
+ */
+function showScheduleError(list, windows) {
+    let bad = windows.flatMap((w, i) => (w.on && w.off ? [] : [i]));
+    let message = '';
+    if (bad.length) {
+        message = 'Enter both an On and an Off time. Not saved yet.';
+    } else {
+        bad = findOverlap(windows) || [];
+        if (bad.length) message = 'These time ranges overlap. Change one of them to save.';
+    }
+    list.querySelectorAll('.privacy-sched-window').forEach((row, i) => {
+        row.classList.toggle('invalid', bad.includes(i));
+        row.querySelectorAll('input').forEach((input) => {
+            input.setAttribute('aria-invalid', bad.includes(i) ? 'true' : 'false');
+        });
+    });
+    const error = document.querySelector('#privacy-sched-error');
+    error.textContent = message;
+    error.hidden = !message;
+    return !message;
+}
+
+/** Rebuilds the rows, unless the user is editing one or has to fix an error. */
+function renderScheduleWindows(list, windows) {
+    if (list.contains(document.activeElement) || list.querySelector('.invalid')) return;
+    if (JSON.stringify(readScheduleRows(list)) !== JSON.stringify(windows)) {
+        list.replaceChildren(...windows.map(scheduleRow));
+    }
+    updateScheduleRowButtons(list);
+}
+
 /**
  * Applies a PrivacyBlurConfig object to the section's controls, dimming the
  * sub-rows when the master switch is off. Safe to call when the settings
@@ -1238,6 +1342,7 @@ export function updatePrivacyBlurControls(settings) {
     if (typeof document === 'undefined') return;
     const group = document.querySelector('#settings-privacy-blur-group');
     if (!group || !settings) return;
+    privacy = settings;
 
     const enabled = !!settings.enabled;
     group.classList.toggle('settings-group-disabled', !enabled);
@@ -1283,13 +1388,11 @@ export function updatePrivacyBlurControls(settings) {
     // when the block isn't in the DOM. Preset is derived from `days`.
     const sched = document.querySelector('#settings-privacy-schedule');
     if (sched) {
-        const s = settings.schedule || { enabled: false, on: '09:00', off: '17:00', days: [1, 2, 3, 4, 5] };
+        const s = settings.schedule || {};
         const sEnabled = sched.querySelector('#setting-privacy-schedule-enabled');
         if (sEnabled) sEnabled.checked = !!s.enabled;
-        const sOn = sched.querySelector('#setting-privacy-sched-on');
-        if (sOn) sOn.value = s.on || '09:00';
-        const sOff = sched.querySelector('#setting-privacy-sched-off');
-        if (sOff) sOff.value = s.off || '17:00';
+        const sWindows = sched.querySelector('#privacy-sched-windows');
+        if (sWindows) renderScheduleWindows(sWindows, s.windows && s.windows.length ? s.windows : [{ on: '09:00', off: '17:00' }]);
         const days = Array.isArray(s.days) ? s.days : [1, 2, 3, 4, 5];
         sched.querySelectorAll('.privacy-sched-day').forEach((btn) => {
             const on = days.includes(Number(btn.getAttribute('data-day')));

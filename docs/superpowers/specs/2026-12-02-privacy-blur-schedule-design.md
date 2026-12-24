@@ -4,6 +4,11 @@
 **Status:** Draft, awaiting user approval.
 **Scope:** `internal/config` (new schedule section + normalization), `internal/app` (scheduler loop + reconcile), `frontend/src/components/settings-page.js` + `app.css` (schedule controls in a standalone "Automatic schedule" Settings panel), tests in config/app, user-facing docs (`docs/privacy-blur-engine.md`).
 
+> **Update 2026-12-24:** multiple time windows per day (approach C, a non-goal
+> below) shipped at the user's request: ranges sort automatically and may not
+> overlap. `On`/`Off` became `Windows`; see `docs/privacy-blur-engine.md` §7.5
+> for the current behavior. The rest of this document describes v1.
+
 ## 1. Intent & Why
 
 The user wants Privacy Blur to switch itself on and off on a clock: "on jam 09:00, off jam 17:00". They chose a **per-day-of-week** schedule with presets: **Weekday**, **Weekend**, and **Custom** days, with the same ON/OFF time pair. Example: blur on Mon–Fri 09:00–17:00, off again at 17:00 and all weekend.

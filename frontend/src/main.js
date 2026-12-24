@@ -302,7 +302,8 @@ async function handlePrivacyBlurChange(full) {
     if (!api || !api.SetPrivacyBlurSettings) return false;
     try {
         await api.SetPrivacyBlurSettings(full);
-        state.privacyBlur = full;
+        // Saving can make the schedule flip `enabled`, so read back the result.
+        state.privacyBlur = await api.GetPrivacyBlurSettings();
         applyPrivacyShield();
         return true;
     } catch (err) {

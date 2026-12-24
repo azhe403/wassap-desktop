@@ -85,12 +85,24 @@ type PrivacyBlurConfig struct {
 // PrivacyBlurSchedule drives automatic on/off of the blur master switch on a
 // weekly schedule. Times are local "HH:MM" 24-hour. Days are Go weekday
 // numbers: 0=Sunday … 6=Saturday. When Enabled is true the scheduler turns
-// `enabled` on at On and off at Off on the selected days.
+// `enabled` on at each window's On and off at its Off on the selected days.
+// After normalization Windows is non-empty, sorted by On and free of overlaps.
 type PrivacyBlurSchedule struct {
-	Enabled bool   `json:"enabled"`
-	On      string `json:"on"`
-	Off     string `json:"off"`
-	Days    []int  `json:"days"`
+	Enabled bool                `json:"enabled"`
+	Windows []PrivacyBlurWindow `json:"windows"`
+	Days    []int               `json:"days"`
+
+	// LegacyOn and LegacyOff read configs written before multiple windows
+	// existed. Normalization moves them into Windows and clears them.
+	LegacyOn  string `json:"on,omitempty"`
+	LegacyOff string `json:"off,omitempty"`
+}
+
+// PrivacyBlurWindow is one blur time range. Off < On runs past midnight;
+// On == Off covers 24 hours.
+type PrivacyBlurWindow struct {
+	On  string `json:"on"`
+	Off string `json:"off"`
 }
 
 // DefaultPrivacyBlurConfig is the out-of-the-box section: everything blurred,
@@ -116,8 +128,7 @@ func DefaultPrivacyBlurConfig() PrivacyBlurConfig {
 		BlurInput:         true,
 		Schedule: PrivacyBlurSchedule{
 			Enabled: false,
-			On:      "09:00",
-			Off:     "17:00",
+			Windows: []PrivacyBlurWindow{{On: "09:00", Off: "17:00"}},
 			Days:    []int{1, 2, 3, 4, 5},
 		},
 	}
@@ -142,17 +153,24 @@ func NormalizePrivacyBlurConfig(c PrivacyBlurConfig) PrivacyBlurConfig {
 	return c
 }
 
-// normalizeSchedule validates the schedule times (strict HH:MM, 24-hour),
-// deduplicates and sorts Days (dropping out-of-range entries), and falls back
-// to safe defaults. An active schedule with no valid days falls back to
-// weekdays so it can never silently never fire.
+// normalizeSchedule migrates and cleans the time windows, deduplicates and
+// sorts Days (dropping out-of-range entries), and falls back to safe defaults.
+// An active schedule with no valid days falls back to weekdays so it can never
+// silently never fire.
 func normalizeSchedule(s PrivacyBlurSchedule) PrivacyBlurSchedule {
-	if !validHHMM(s.On) {
-		s.On = "09:00"
+	windows := s.Windows
+	if len(windows) == 0 && (s.LegacyOn != "" || s.LegacyOff != "") {
+		w := PrivacyBlurWindow{On: s.LegacyOn, Off: s.LegacyOff}
+		if !validHHMM(w.On) {
+			w.On = "09:00"
+		}
+		if !validHHMM(w.Off) {
+			w.Off = "17:00"
+		}
+		windows = []PrivacyBlurWindow{w}
 	}
-	if !validHHMM(s.Off) {
-		s.Off = "17:00"
-	}
+	s.LegacyOn, s.LegacyOff = "", ""
+	s.Windows = normalizeWindows(windows)
 	days := make([]int, 0, len(s.Days))
 	seen := make(map[int]bool, len(s.Days))
 	for _, d := range s.Days {
@@ -168,6 +186,57 @@ func normalizeSchedule(s PrivacyBlurSchedule) PrivacyBlurSchedule {
 	}
 	s.Days = days
 	return s
+}
+
+// normalizeWindows drops windows with invalid times, sorts the rest by On and
+// drops any window that overlaps an earlier one. The Settings page refuses
+// overlaps before saving, so dropping only affects hand-edited configs. An
+// empty result falls back to 09:00-17:00.
+func normalizeWindows(in []PrivacyBlurWindow) []PrivacyBlurWindow {
+	valid := make([]PrivacyBlurWindow, 0, len(in))
+	for _, w := range in {
+		if validHHMM(w.On) && validHHMM(w.Off) {
+			valid = append(valid, w)
+		}
+	}
+	// Zero-padded HH:MM sorts chronologically as text.
+	sort.SliceStable(valid, func(i, j int) bool { return valid[i].On < valid[j].On })
+
+	out := make([]PrivacyBlurWindow, 0, len(valid))
+next:
+	for _, w := range valid {
+		for _, kept := range out {
+			if windowsOverlap(kept, w) {
+				continue next
+			}
+		}
+		out = append(out, w)
+	}
+	if len(out) == 0 {
+		out = append(out, PrivacyBlurWindow{On: "09:00", Off: "17:00"})
+	}
+	return out
+}
+
+// windowsOverlap compares two valid windows on a 24-hour circle, so the tail
+// of an overnight window counts against early-morning windows. Windows that
+// only touch (one's Off is the other's On) do not overlap.
+func windowsOverlap(a, b PrivacyBlurWindow) bool {
+	const day = 24 * 60
+	aOn, bOn := minuteOfDay(a.On), minuteOfDay(b.On)
+	length := func(on, off int) int {
+		if off <= on {
+			off += day
+		}
+		return off - on
+	}
+	return (bOn-aOn+day)%day < length(aOn, minuteOfDay(a.Off)) ||
+		(aOn-bOn+day)%day < length(bOn, minuteOfDay(b.Off))
+}
+
+// minuteOfDay converts a validated "HH:MM" to minutes after midnight.
+func minuteOfDay(s string) int {
+	return (int(s[0]-'0')*10+int(s[1]-'0'))*60 + int(s[3]-'0')*10 + int(s[4]-'0')
 }
 
 func validHHMM(s string) bool {

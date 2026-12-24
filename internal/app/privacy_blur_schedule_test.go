@@ -49,7 +49,7 @@ func TestScheduleActiveNow(t *testing.T) {
 
 func schedCfg(on, off string, days []int) config.PrivacyBlurConfig {
 	c := config.DefaultPrivacyBlurConfig()
-	c.Schedule = config.PrivacyBlurSchedule{Enabled: true, On: on, Off: off, Days: days}
+	c.Schedule = config.PrivacyBlurSchedule{Enabled: true, Windows: []config.PrivacyBlurWindow{{On: on, Off: off}}, Days: days}
 	return c
 }
 
@@ -70,6 +70,27 @@ func TestReconcileAppliesOnStartup(t *testing.T) {
 	}
 	if host.count() == 0 {
 		t.Fatal("expected a broadcast on startup reconcile")
+	}
+}
+
+func TestReconcileMultipleWindows(t *testing.T) {
+	app, _, store := newPrivacyTestApp(t)
+	c := schedCfg("08:00", "11:00", []int{3})
+	c.Schedule.Windows = append(c.Schedule.Windows, config.PrivacyBlurWindow{On: "13:00", Off: "16:00"})
+	if err := store.SetPrivacyBlurSettings(c); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		hour int
+		want bool
+	}{{7, false}, {8, true}, {11, false}, {12, false}, {13, true}, {16, false}} {
+		now := time.Date(2026, 12, 2, step.hour, 0, 0, 0, time.Local)
+		app.schedMu.Lock()
+		app.reconcileScheduleLocked(now, app.effectivePrivacyBlur())
+		app.schedMu.Unlock()
+		if got, _ := store.GetPrivacyBlurSettings(); got.Enabled != step.want {
+			t.Fatalf("%02d:00: enabled=%v want %v", step.hour, got.Enabled, step.want)
+		}
 	}
 }
 
@@ -154,9 +175,9 @@ func TestScheduleDisabledIdle(t *testing.T) {
 
 func TestNormalizeScheduleFallback(t *testing.T) {
 	c := config.DefaultPrivacyBlurConfig()
-	c.Schedule = config.PrivacyBlurSchedule{Enabled: true, On: "bad", Off: "25:00", Days: []int{9, -1, 3, 3}}
+	c.Schedule = config.PrivacyBlurSchedule{Enabled: true, Windows: []config.PrivacyBlurWindow{{On: "bad", Off: "25:00"}}, Days: []int{9, -1, 3, 3}}
 	got := config.NormalizePrivacyBlurConfig(c).Schedule
-	if got.On != "09:00" || got.Off != "17:00" {
+	if len(got.Windows) != 1 || got.Windows[0] != (config.PrivacyBlurWindow{On: "09:00", Off: "17:00"}) {
 		t.Fatalf("invalid times should fall back; got %+v", got)
 	}
 	if len(got.Days) != 1 || got.Days[0] != 3 {

@@ -77,7 +77,7 @@ cd frontend && npm run build
 
 ## Privacy Blur
 
-Wassap Desktop can blur sensitive WhatsApp content until you hover it — names, profile photos, message previews, bubbles, stickers, media and the typing field — via **Settings → Privacy Blur** or the shield button in the sidebar (`Alt+/` toggles in a chat). Everything runs locally; nothing is sent anywhere. An optional **Automatic schedule** turns blur on/off at set times on chosen days (Weekday/Weekend/Custom).
+Wassap Desktop can blur sensitive WhatsApp content until you hover it — names, profile photos, message previews, bubbles, stickers, media and the typing field — via **Settings → Privacy Blur** or the shield button in the sidebar (`Alt+/` toggles in a chat). Everything runs locally; nothing is sent anywhere. An optional **Automatic schedule** turns blur on/off at set times, with one or more time ranges per day, on chosen days (Weekday/Weekend/Custom).
 
 ## Local Webhook (Send Messages over HTTP)
 
