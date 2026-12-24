@@ -38,6 +38,21 @@ See [Supported Platforms](#supported-platforms) for what differs on Linux.
 └── config.json                    # Application settings (activeAccountId)
 ```
 
+## Installing
+
+Download the file for your platform from the [Releases](https://github.com/azhe403/wassap-desktop/releases) page.
+
+- **Windows**: run `wassap-desktop-windows-amd64.exe` (or `-arm64.exe`).
+- **Linux**: downloaded files are not executable, so allow the binary to run first:
+
+  ```bash
+  sudo apt-get install libgtk-3-0 libwebkit2gtk-4.1-0   # Debian/Ubuntu; often already installed
+  chmod +x wassap-desktop-linux-amd64
+  ./wassap-desktop-linux-amd64
+  ```
+
+  Repeat the `chmod` for every new version you download: there is no auto-update on Linux yet.
+
 ## Building and Running
 
 You need Go 1.26, Node.js 20 or newer, and the Wails CLI:
