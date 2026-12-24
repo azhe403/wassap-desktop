@@ -22,3 +22,9 @@ Desktop.ini
 
 .openchamber/screenshots
 wassap-desktop.exe
+
+# Wails install checksum (rewritten by wails dev/build)
+frontend/package.json.md5
+
+# IDE state
+.openidea/
