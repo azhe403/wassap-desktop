@@ -5,11 +5,14 @@ A multi-account WhatsApp Web desktop application built with **Wails v2.17.0**, *
 ## Features
 
 - **Multi-account switching**: Manage multiple WhatsApp Web accounts inside a single desktop window.
-- **Native profile isolation**: Each account uses its own isolated WebView2 user data folder (`~/.local/share/wassap-desktop/profiles/<id>/EBWebView`).
-- **Single main window architecture**: Account switching happens inside the existing Wails window using native `WS_CHILD` embedded WebView2 — no separate top-level desktop windows, iframes, or reverse proxies.
+- **Native profile isolation**: Each account keeps its cookies, storage and cache in its own folder (`~/.local/share/wassap-desktop/profiles/<id>/EBWebView`, the same path on both platforms).
+- **Single main window architecture**: Account switching happens inside the existing Wails window using embedded native web views (WebView2 `WS_CHILD` windows on Windows, WebKitGTK widgets on Linux) — no separate top-level desktop windows, iframes, or reverse proxies.
 - **Persistent active account state**: Last active account is automatically restored when the app restarts.
-- **Start at login** (optional): registers the app in the current user's Run key so it launches with Windows; off by default and unavailable in development builds.
-- **Disk guard & local REST API**: hourly best-effort cache cleanup above 90% disk usage, and an opt-in localhost webhook for sending messages through the open session.
+- **Start at login** (optional, Windows only): registers the app in the current user's Run key so it launches with Windows; off by default and unavailable in development builds.
+- **Disk guard** (optional, Windows only): hourly best-effort cache cleanup above 90% disk usage.
+- **Local REST API** (optional): a localhost webhook for sending messages through the open session.
+
+See [Supported Platforms](#supported-platforms) for what differs on Linux.
 
 ## Architecture
 
@@ -17,6 +20,7 @@ A multi-account WhatsApp Web desktop application built with **Wails v2.17.0**, *
 - **Pecut 2**: Proof of concept for multi-account profile isolation using separate WebView2 User Data Folders.
 - **Pecut 3**: Account management backend (domain model, validation, JSON persistence, Wails bindings).
 - **Pecut 4**: Account Switcher UI — vertical sidebar, desktop-first modal dialogs, embedded native WebView2 switching.
+- **Linux host**: `internal/platform/linux/webkitgtk` implements the same session host with WebKitGTK, drawn over the content area of the Wails window.
 
 ## Directory Layout
 
@@ -25,43 +29,52 @@ A multi-account WhatsApp Web desktop application built with **Wails v2.17.0**, *
 ├── accounts.json                  # Account metadata (atomic JSON writes)
 ├── profiles/
 │   └── <ulid>/
-│       ├── EBWebView/             # Isolated WebView2 storage per account
+│       ├── EBWebView/             # Isolated browser storage per account
 │       └── profile.lock
 ├── profiles.json                  # Profile manifest
 └── EBWebView/                     # Legacy Pecut 1 shared profile (untouched)
 
-~/.local/config/wassap-desktop/
+~/.config/wassap-desktop/
 └── config.json                    # Application settings (activeAccountId)
 ```
 
-## Running the App
+## Building and Running
 
-### Legacy Pecut 1 Mode
-
-```bash
-go run . --pecut1
-```
-
-### Main Desktop UI (Pecut 4)
+You need Go 1.26, Node.js 20 or newer, and the Wails CLI:
 
 ```bash
-go run .
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
 ```
 
-Run `wails dev` for live hot-reloading during development.
-
-### Production Build
+### Windows
 
 ```bash
-wails build
+wails dev      # development, with live reload
+wails build    # production binary in build/bin/
 ```
 
-On Linux, install the GTK and WebKitGTK headers first and select WebKitGTK 4.1:
+### Linux
+
+Install the compiler and the GTK and WebKitGTK headers (Debian/Ubuntu names):
 
 ```bash
 sudo apt-get install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+```
+
+Then build with the `webkit2_41` tag, which selects WebKitGTK 4.1:
+
+```bash
+WAILS_DEV_ALLOWED_HOSTS=wails.localhost wails dev -tags webkit2_41
 wails build -tags webkit2_41
 ```
+
+Without `WAILS_DEV_ALLOWED_HOSTS`, the Wails dev server rejects a request from the app's own window.
+
+Only one instance runs at a time: close an installed copy first, or `wails dev` exits as soon as it starts.
+
+### Legacy Pecut 1 Mode
+
+Start the built binary with `--pecut1` for a single WhatsApp session without account management.
 
 ## Updating
 
@@ -77,10 +90,18 @@ Wassap Desktop can check the [GitHub Releases](https://github.com/azhe403/wassap
 
 ## Testing
 
+Build the frontend first; the Go binary embeds `frontend/dist`.
+
 ```bash
-go test ./...                                       # Windows
-xvfb-run dbus-run-session go test -tags webkit2_41 ./...  # Linux
-cd frontend && npm run build
+cd frontend && npm ci && npm run build && cd ..
+```
+
+```bash
+# Windows
+go test ./...
+
+# Linux: session tests need a display, so give them a virtual one
+GDK_BACKEND=x11 dbus-run-session xvfb-run -a go test -tags webkit2_41 ./...
 ```
 
 ## Privacy Blur
@@ -93,7 +114,7 @@ Wassap Desktop ships a localhost-only webhook so local automation can send a mes
 
 - **Off by default.** Enable it in **Settings → REST API** (or set `restApiEnabled` in `~/.config/wassap-desktop/config.json`). When enabled, that section shows the console address as a clickable link (opens in a new browser window) with a Copy button.
 - Endpoint: `POST http://127.0.0.1:<port>/send-message`
-- Default port: `17890`. Change it with `httpPort` in `~/.local/config/wassap-desktop/config.json`.
+- Default port: `17890`. Change it with `httpPort` in `~/.config/wassap-desktop/config.json`.
 - Body: `{ "account": "<account-id>", "to": "+6281234567890", "text": "hello" }`. All three fields are required; `GET /accounts` lists the account ids.
 
 ```bash
@@ -112,5 +133,20 @@ Its selector library and blur engine are vendored **unmodified** under `internal
 
 ## Supported Platforms
 
-- **Windows 10/11** with WebView2 Runtime installed.
-- **Linux** (X11 or Wayland) with GTK 3 and WebKitGTK 4.1. Sessions, account switching and profile isolation work. Not available yet: tray icon (Close to Tray), Start at Login, Smart RAM Saver, Disk Guard, memory statistics, saved window position and auto-update. The REST API console opens in the default browser.
+- **Windows 10/11** with the WebView2 Runtime installed.
+- **Linux** on X11 or Wayland, with GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu). Tested on Ubuntu 26.04 with GNOME.
+
+macOS builds are published, but they cannot open WhatsApp sessions yet.
+
+| Feature | Windows | Linux |
+|---|---|---|
+| Sessions, account switching, profile isolation | Yes | Yes |
+| Privacy blur, avatar sync, notifications, REST API | Yes | Yes (new, lightly tested) |
+| REST API console | App window | Default browser |
+| Tray icon (Close to Tray) | Yes | No |
+| Start at Login | Yes | No |
+| Smart RAM Saver, Disk Guard, memory statistics | Yes | No |
+| Saved window size and position | Yes | No |
+| Auto-update | Yes | No |
+
+On Linux, the Settings page still shows switches for some unavailable features; they have no effect.
