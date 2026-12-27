@@ -7,4 +7,4 @@ assert.equal(showExitControl(true), true);
 // Off: close already exits; no second exit button.
 assert.equal(showExitControl(false), false);
 assert.equal(showExitControl(undefined), false);
-console.log('PASS titlebar');
+console.log('PASS windowControls');

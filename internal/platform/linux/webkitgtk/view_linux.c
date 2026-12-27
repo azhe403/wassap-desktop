@@ -6,7 +6,6 @@
 #include "_cgo_export.h"
 
 #define BRIDGE "wassap"
-#define RESIZE_EDGE 4
 
 struct wd_view {
     uintptr_t id;
@@ -21,7 +20,6 @@ struct wd_view {
 // The overlay inside the Wails window, and where the content area starts.
 static GtkWidget *overlay = NULL;
 static int content_left = 0;
-static int content_top = 0;
 
 static gboolean run_posted(gpointer data) {
     goWdRun((uintptr_t)data);
@@ -47,9 +45,8 @@ static GtkWidget *find_named(GtkWidget *w, const char *name) {
 // Wails has no API for extra web views, so its own view is moved from the
 // "webview-box" container (window.go, NewWindow) into a GtkOverlay in the same
 // place. Sessions become overlay children, which GTK lays out on every resize.
-int wd_attach(int left, int top) {
+int wd_attach(int left) {
     content_left = left;
-    content_top = top;
     if (overlay) return 1;
 
     GtkWidget *box = NULL;
@@ -228,23 +225,6 @@ static void on_download(WebKitWebContext *context, WebKitDownload *download, gpo
     g_signal_connect(download, "decide-destination", G_CALLBACK(on_destination), NULL);
 }
 
-// The Wails window is frameless and resizes from its own web view, which the
-// session covers on the right and bottom, so those edges are handled here.
-static gboolean on_button_press(GtkWidget *web, GdkEventButton *event, gpointer data) {
-    GtkWidget *top = gtk_widget_get_toplevel(web);
-    if (event->button != 1 || event->type != GDK_BUTTON_PRESS || !GTK_IS_WINDOW(top) ||
-        gtk_window_get_decorated(GTK_WINDOW(top)) || gtk_window_is_maximized(GTK_WINDOW(top)))
-        return FALSE;
-    gboolean right = event->x >= gtk_widget_get_allocated_width(web) - RESIZE_EDGE;
-    gboolean bottom = event->y >= gtk_widget_get_allocated_height(web) - RESIZE_EDGE;
-    if (!right && !bottom) return FALSE;
-    GdkWindowEdge edge = right && bottom ? GDK_WINDOW_EDGE_SOUTH_EAST
-                         : right         ? GDK_WINDOW_EDGE_EAST
-                                         : GDK_WINDOW_EDGE_SOUTH;
-    gtk_window_begin_resize_drag(GTK_WINDOW(top), edge, event->button, event->x_root, event->y_root, event->time);
-    return TRUE;
-}
-
 wd_view *wd_view_new(uintptr_t id, const char *data_dir, const char *cache_dir,
                      const char *cookie_file, const char *origin, const char *title) {
     wd_view *v = g_new0(wd_view, 1);
@@ -279,11 +259,9 @@ wd_view *wd_view_new(uintptr_t id, const char *data_dir, const char *cache_dir,
     g_signal_connect(v->web, "web-process-terminated", G_CALLBACK(on_terminated), v);
     g_signal_connect(v->web, "create", G_CALLBACK(on_create), v);
     g_signal_connect(v->web, "permission-request", G_CALLBACK(on_permission), v);
-    g_signal_connect(v->web, "button-press-event", G_CALLBACK(on_button_press), v);
 
     if (overlay) {
         gtk_widget_set_margin_start(v->web, content_left);
-        gtk_widget_set_margin_top(v->web, content_top);
         gtk_overlay_add_overlay(GTK_OVERLAY(overlay), v->web);
     } else {
         v->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);

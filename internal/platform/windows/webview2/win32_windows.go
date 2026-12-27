@@ -191,7 +191,7 @@ func (s *Session) createWindow() (uintptr, error) {
 	w := s.host.Bounds.Width
 	h := s.host.Bounds.Height
 
-	parent, sidebarWidth, contentTop := s.host.ParentLayout()
+	parent, sidebarWidth := s.host.ParentLayout()
 	if parent != 0 {
 		// Use WS_POPUP owned by ParentHWND so the window has its own clean Win32
 		// message pump and COM apartment without cross-thread WS_CHILD rendering bugs.
@@ -214,11 +214,10 @@ func (s *Session) createWindow() (uintptr, error) {
 		borderX := int(parentScreenRect.Right-parentScreenRect.Left-clientRect.Right) / 2
 		titleY := int(parentScreenRect.Bottom-parentScreenRect.Top-clientRect.Bottom) - borderX
 
-		// The session starts below the frontend title bar as well.
 		x = int(parentScreenRect.Left) + borderX + sidebarWidth
-		y = int(parentScreenRect.Top) + titleY + contentTop
+		y = int(parentScreenRect.Top) + titleY
 		w = int(clientRect.Right) - sidebarWidth
-		h = int(clientRect.Bottom) - contentTop
+		h = int(clientRect.Bottom)
 		if w <= 0 {
 			// The parent window has not been laid out yet; start with a sane size.
 			w = 1000

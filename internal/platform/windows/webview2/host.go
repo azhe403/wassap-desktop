@@ -88,9 +88,6 @@ type Host struct {
 	ParentHWND uintptr
 	// SidebarWidth is the pixel width of the sidebar on the left.
 	SidebarWidth int
-	// ContentTop is the pixel height of the frontend title bar. Session
-	// windows start below it, exactly like they start right of SidebarWidth.
-	ContentTop int
 
 	// activeID is the profile whose session window is currently visible;
 	// every other open session stays alive but hidden behind it.
@@ -139,63 +136,55 @@ func (h *Host) SmartRAMSaverEnabled() bool { return h.smartRAMSaver.Load() }
 // ParentHandle returns the main window handle the sessions are embedded in,
 // or zero when sessions run as standalone top-level windows.
 func (h *Host) ParentHandle() uintptr {
-	hwnd, _, _ := h.ParentLayout()
+	hwnd, _ := h.ParentLayout()
 	return hwnd
 }
 
-// ParentLayout returns the parent handle, sidebar width and title-bar height in
-// one locked read. Session threads must use this instead of reading the fields
+// ParentLayout returns the parent handle and sidebar width in one locked read. Session threads must use this instead of reading the fields
 // directly: SetParentWindow writes them while sessions start.
-func (h *Host) ParentLayout() (hwnd uintptr, sidebarWidth, contentTop int) {
+func (h *Host) ParentLayout() (hwnd uintptr, sidebarWidth int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.ParentHWND, h.SidebarWidth, h.ContentTop
+	return h.ParentHWND, h.SidebarWidth
 }
 
-// SetParentWindow configures the parent window, sidebar offset and title bar
-// height, and attempts to subclass the parent's native Win32 messages. The
+// SetParentWindow configures the parent window and sidebar offset, and attempts to subclass the parent's native Win32 messages. The
 // subclass has never been installed successfully: SetWindowSubclass returns 0
 // (failure) and that error path is unhandled, so this is effectively a no-op
 // today — child resizing is driven from the frontend's resize handler through
 // App.NotifyWindowResize -> Host.UpdateBounds -> ResizeChildren. Kept for the
 // day the subclass is fixed, at which point it would provide frame-accurate
 // updates without JS.
-func (h *Host) SetParentWindow(hwnd uintptr, sidebarWidth, contentTop int) {
+func (h *Host) SetParentWindow(hwnd uintptr, sidebarWidth int) {
 	h.mu.Lock()
 	h.ParentHWND = hwnd
 	h.SidebarWidth = sidebarWidth
-	h.ContentTop = contentTop
 	h.mu.Unlock()
 
 	SubclassParentWindow(hwnd, h)
 }
 
 // childRect returns the client-area rectangle for an embedded session window:
-// right of the sidebar and below the frontend title bar. Values are physical
+// right of the sidebar. Values are physical
 // pixels, matching GetClientRect. Sizes clamp to zero so a window smaller than
 // the chrome never produces inverted rectangles.
-func childRect(parentWidth, parentHeight, sidebarWidth, contentTop int) (x, y, w, h int) {
+func childRect(parentWidth, parentHeight, sidebarWidth int) (x, y, w, h int) {
 	x = sidebarWidth
-	y = contentTop
 	w = parentWidth - sidebarWidth
-	h = parentHeight - contentTop
+	h = parentHeight
 	if w < 0 {
 		w = 0
 	}
-	if h < 0 {
-		h = 0
-	}
-	return x, y, w, h
+	return x, 0, w, h
 }
 
 // ResizeChildren immediately resizes every child window to match the parent window's client dimensions.
 func (h *Host) ResizeChildren(parentWidth, parentHeight int) {
 	h.mu.Lock()
 	sidebarWidth := h.SidebarWidth
-	contentTop := h.ContentTop
 	h.mu.Unlock()
 
-	x, y, w, hgt := childRect(parentWidth, parentHeight, sidebarWidth, contentTop)
+	x, y, w, hgt := childRect(parentWidth, parentHeight, sidebarWidth)
 	for s := range h.sessionsSnapshot() {
 		if s.hwnd != 0 {
 			moveWindow(s.hwnd, x, y, w, hgt)
@@ -823,7 +812,7 @@ func (s *Session) run() {
 	// Because SetParent is called AFTER WebView2's controller has already initialised its COM
 	// and HWND surface, WebView2 works completely, and Windows automatically moves & clips it
 	// synchronously with the parent window whenever the user drags or resizes the main window!
-	parent, sidebarWidth, contentTop := s.host.ParentLayout()
+	parent, sidebarWidth := s.host.ParentLayout()
 	if parent != 0 {
 		// Change style from WS_POPUP to WS_CHILD (GWL_STYLE = -16 = 0xFFFFFFF0)
 		var gwlStyle uintptr = 0xFFFFFFF0
@@ -835,12 +824,12 @@ func (s *Session) run() {
 		procSetParent.Call(hwnd, parent)
 
 		// Reposition child in client coordinates of parent, right of the
-		// sidebar and below the frontend title bar.
+		// sidebar.
 		var clientRect struct {
 			Left, Top, Right, Bottom int32
 		}
 		procGetClientRect.Call(parent, uintptr(unsafe.Pointer(&clientRect)))
-		x, y, w, hgt := childRect(int(clientRect.Right), int(clientRect.Bottom), sidebarWidth, contentTop)
+		x, y, w, hgt := childRect(int(clientRect.Right), int(clientRect.Bottom), sidebarWidth)
 		moveWindow(hwnd, x, y, w, hgt)
 		if s.chromium != nil {
 			s.chromium.Resize()

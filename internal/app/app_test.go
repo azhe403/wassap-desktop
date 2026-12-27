@@ -41,7 +41,7 @@ func TestAppHandler_Pecut2ServesAssets(t *testing.T) {
 	}
 }
 
-// ExitApp is the title bar's power control: it must force a real quit even
+// ExitApp is the sidebar's quit button: it must force a real quit even
 // when Close to Tray is on, without pre-marking the app as quitting (that
 // happens later, in onBeforeClose).
 func TestExitAppForcesQuitDespiteCloseToTray(t *testing.T) {

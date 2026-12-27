@@ -19,12 +19,9 @@ import (
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// These must match the frontend's --sidebar-width and --titlebar-height CSS
-// values. GTK uses the same scaled pixels as CSS, so no DPI conversion applies.
-const (
-	sidebarWidthPx   = 68
-	titleBarHeightPx = 36
-)
+// sidebarWidthPx must match the frontend's --sidebar-width CSS value. GTK uses
+// the same scaled pixels as CSS, so no DPI conversion applies.
+const sidebarWidthPx = 68
 
 // stubInspector reports no evidence: the inspector reads Chromium's layout.
 type stubInspector struct{}
@@ -71,15 +68,12 @@ func (a *App) ensureMainWindow() {
 	}
 	var err error
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
-		if err = h.Attach(sidebarWidthPx, titleBarHeightPx); err == nil {
+		if err = h.Attach(sidebarWidthPx); err == nil {
 			return
 		}
 	}
 	log.Printf("webkitgtk: %v; sessions will open in their own windows", err)
 }
-
-// syncChromeMetrics is a no-op: GTK handles scale changes.
-func (a *App) syncChromeMetrics() {}
 
 // wirePlatformNotifications switches to the account whose notification was clicked.
 func (a *App) wirePlatformNotifications() {

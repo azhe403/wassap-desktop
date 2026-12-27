@@ -72,6 +72,12 @@ export function renderSidebar(container, accounts, activeId, switchingId, handle
                     <span>⚙️</span>
                     <span class="update-badge" aria-hidden="true"></span>
                 </button>
+                <button id="btn-quit" class="sidebar-icon-btn sidebar-quit-btn" title="Quit Wassap Desktop" aria-label="Quit Wassap Desktop" hidden>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M12 3v9"/>
+                        <path d="M6.6 6.6a7.6 7.6 0 1 0 10.8 0"/>
+                    </svg>
+                </button>
                 <div id="sidebar-usage-chip" class="sidebar-usage-chip" role="status" title="Wassap Desktop total resource usage">
                     <span class="usage-ram">– MB</span>
                     <span class="usage-cpu">–%</span>
@@ -97,6 +103,11 @@ export function renderSidebar(container, accounts, activeId, switchingId, handle
     const settingsBtn = container.querySelector('#btn-settings');
     if (settingsBtn && handlers.onSettings) {
         settingsBtn.addEventListener('click', handlers.onSettings);
+    }
+
+    const quitBtn = container.querySelector('#btn-quit');
+    if (quitBtn && handlers.onQuit) {
+        quitBtn.addEventListener('click', handlers.onQuit);
     }
 
     const shieldBtn = container.querySelector('#btn-privacy-shield');

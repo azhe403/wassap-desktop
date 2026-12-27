@@ -51,15 +51,12 @@ func TestHost_ChildWindowConfiguration(t *testing.T) {
 	defer procDestroyWindow.Call(parentHwnd)
 
 	host := webview2.NewHost("TestChild", "about:blank")
-	host.SetParentWindow(parentHwnd, 68, 0)
+	host.SetParentWindow(parentHwnd, 68)
 
 	if host.ParentHWND != parentHwnd {
 		t.Errorf("expected ParentHWND=%d, got %d", parentHwnd, host.ParentHWND)
 	}
 	if host.SidebarWidth != 68 {
 		t.Errorf("expected SidebarWidth=68, got %d", host.SidebarWidth)
-	}
-	if host.ContentTop != 0 {
-		t.Errorf("expected ContentTop=0, got %d", host.ContentTop)
 	}
 }

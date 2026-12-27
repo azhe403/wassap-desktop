@@ -24,19 +24,6 @@ import (
 // sidebarWidthPx must match the frontend's --sidebar-width CSS value.
 const sidebarWidthPx = 68
 
-// titleBarHeightPx must match the frontend's --titlebar-height CSS value.
-const titleBarHeightPx = 36
-
-// titleBarHeightPhysical converts the CSS-pixel title bar height to the
-// physical pixels Win32 child-window geometry uses. Unknown DPI falls back to
-// 96 (100%).
-func titleBarHeightPhysical(dpi uint32) int {
-	if dpi == 0 {
-		dpi = 96
-	}
-	return (titleBarHeightPx*int(dpi) + 48) / 96
-}
-
 var (
 	u32                 = syscall.NewLazyDLL("user32.dll")
 	procEnumWindows     = u32.NewProc("EnumWindows")
@@ -113,47 +100,20 @@ func (a *App) attachMainWindow() {
 	}()
 }
 
-// attachParent hands the main window to the host, deriving the title-bar
-// height from the window's current DPI.
+// attachParent hands the main window to the host.
 func (a *App) attachParent(hwnd uintptr) {
 	h, ok := a.host.(*webview2.Host)
 	if !ok {
 		return
 	}
-	dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
-	if dpi == 0 {
-		dpi = 96
-	}
-	h.SetParentWindow(hwnd, sidebarWidthPx, titleBarHeightPhysical(uint32(dpi)))
+	h.SetParentWindow(hwnd, sidebarWidthPx)
 	log.Printf("webview2: attached main window handle %d", hwnd)
-}
-
-// syncChromeMetrics re-samples the DPI after a resize. WM_DPICHANGED never
-// reaches our subclass (it is not installed), so a move to another-DPI monitor
-// is caught here and the child layout is re-attached with the new title-bar
-// height.
-func (a *App) syncChromeMetrics() {
-	h, ok := a.host.(*webview2.Host)
-	if !ok {
-		return
-	}
-	hwnd, _, contentTop := h.ParentLayout()
-	if hwnd == 0 {
-		return
-	}
-	dpi, _, _ := pmGetDpiForWindow.Call(hwnd)
-	if dpi == 0 {
-		dpi = 96
-	}
-	if titleBarHeightPhysical(uint32(dpi)) != contentTop {
-		a.attachParent(hwnd)
-	}
 }
 
 // ensureMainWindow blocks until the parent is attached; called before opening a session.
 func (a *App) ensureMainWindow() {
 	if h, ok := a.host.(*webview2.Host); ok {
-		if hwnd, _, _ := h.ParentLayout(); hwnd != 0 {
+		if hwnd, _ := h.ParentLayout(); hwnd != 0 {
 			// The window is attached but the tray may never have been registered
 			// (attachMainWindow's probe times out silently); give it a retry.
 			a.retryTraySetup(hwnd)

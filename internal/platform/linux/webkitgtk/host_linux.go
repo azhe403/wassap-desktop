@@ -82,11 +82,10 @@ func NewHost(title, startURL string) *Host {
 	}
 }
 
-// Attach prepares the Wails window to hold sessions right of left and below
-// top. It fails while that window is not on screen yet and may be repeated.
-func (h *Host) Attach(left, top int) error {
+// Attach prepares the Wails window to hold sessions right of left. It fails while that window is not on screen yet and may be repeated.
+func (h *Host) Attach(left int) error {
 	return onMain(func() error {
-		if C.wd_attach(C.int(left), C.int(top)) == 0 {
+		if C.wd_attach(C.int(left)) == 0 {
 			return errors.New("webkitgtk: the main window is not ready")
 		}
 		return nil

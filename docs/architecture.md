@@ -70,7 +70,7 @@ RemoveAccount(id)
 Wassap Desktop preserves exactly one desktop window. Account switching occurs in-place inside that single Wails window:
 
 1. **Sidebar (HTML/CSS)**: Rendered by Wails in a fixed-width vertical region.
-2. **Active WebView (Native)**: The currently active account's isolated `edge.Chromium` WebView2 session is embedded as a Win32 `WS_CHILD` window inside the main Wails window, covering the region right of the sidebar and below the custom title bar (offset in physical pixels derived from the window DPI).
+2. **Active WebView (Native)**: The currently active account's isolated `edge.Chromium` WebView2 session is embedded as a Win32 `WS_CHILD` window inside the main Wails window, covering the region right of the sidebar. The title bar is the operating system's own.
 3. **Synchronized Resizing**: The frontend observes window resizes and calls `NotifyWindowResize`, which repositions the native child window to match.
 4. **Modal Dialogs**: During rename/add/delete dialogs, the native child WebView is hidden to ensure full interactivity with the sidebar UI.
 

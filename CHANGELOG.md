@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The window uses the system's own title bar again, and the quit button moved to the sidebar.
 - **Shell structure**: moved the Wails shell implementation from the repository root into `internal/app`, leaving a thin `main.go` at the root. Generated JS bindings moved from `window.go.main.App` to `window.go.app.App`.
 - Added `.openchamber/screenshots` to `.gitignore`.
 

@@ -549,9 +549,6 @@ func (a *App) SetWebViewVisible(visible bool) error {
 // NotifyWindowResize updates the child WebView dimensions when the desktop window resizes.
 func (a *App) NotifyWindowResize(width, height int) error {
 	if a.host != nil {
-		// A resize may also mean a move to another-DPI monitor; refresh the
-		// title-bar metrics before laying the child windows out.
-		a.syncChromeMetrics()
 		return a.host.UpdateBounds(width, height)
 	}
 	return nil
@@ -789,7 +786,7 @@ func (a *App) quitApp() {
 	}
 }
 
-// ExitApp fully exits the application: the title bar's power control calls it
+// ExitApp fully exits the application: the sidebar's quit button calls it
 // so a close-to-tray user still has a way to really quit. It reuses the tray
 // Quit path (forceQuit makes onBeforeClose skip the hide-to-tray branch).
 func (a *App) ExitApp() {

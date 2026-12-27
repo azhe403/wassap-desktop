@@ -14,7 +14,7 @@ int wd_on_main_thread(void);
 
 // wd_attach inserts an overlay into the Wails window so sessions can be drawn
 // over its content area. Returns 0 when the window does not exist yet.
-int wd_attach(int left, int top);
+int wd_attach(int left);
 void wd_present(void);
 
 wd_view *wd_view_new(uintptr_t id, const char *data_dir, const char *cache_dir,
