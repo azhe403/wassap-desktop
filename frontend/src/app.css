@@ -760,6 +760,54 @@ html, body {
     color-scheme: dark;
     font: inherit;
 }
+/* The app's own picker button replaces the native one. */
+.privacy-sched-time::-webkit-calendar-picker-indicator { display: none; }
+.privacy-sched-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.privacy-sched-pick {
+    display: inline-flex;
+    padding: 6px;
+}
+.time-picker {
+    position: fixed;
+    z-index: 100;
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    background: var(--modal-bg);
+    border: 1px solid var(--text-muted);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.time-picker-column {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 200px;
+    overflow-y: auto;
+    color-scheme: dark;
+}
+.time-picker-option {
+    flex-shrink: 0;
+    min-width: 64px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+.time-picker-option:hover { background: var(--bg-sidebar-hover); }
+.time-picker-option[aria-selected="true"] { background: var(--accent-hover); color: #fff; }
+.time-picker-option:focus-visible {
+    outline: 2px solid var(--accent-active);
+    outline-offset: -2px;
+}
 .privacy-sched-window.invalid .privacy-sched-time { border-color: var(--danger-red); }
 .privacy-sched-time:focus-visible,
 .privacy-sched-btn:focus-visible,

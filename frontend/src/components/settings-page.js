@@ -7,6 +7,7 @@
  * @param {Object} handlers - { onCloseToTrayChange, onSmartRAMSaverChange, onDiskGuardChange, onAutoStartChange, onRESTAPIChange, onPrivacyBlurChange, privacyBlur }
  */
 import { findOverlap, sortWindows, suggestWindow } from '../utils/schedule-windows.mjs';
+import { attachTimePicker } from './time-picker.js';
 import { versionLabel } from '../utils/version-label.mjs';
 
 let settingsActivePanel = 'general';
@@ -1268,16 +1269,29 @@ export function renderUpdateStatus(container, s) {
     }
 }
 
+function scheduleTimeField(edge, label) {
+    return `
+        <span class="privacy-sched-field">
+            <label>${label} <input class="privacy-sched-time" data-edge="${edge}" type="time" /></label>
+            <button type="button" class="privacy-sched-btn privacy-sched-pick" aria-label="Choose ${label} time" title="Choose time">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </button>
+        </span>`;
+}
+
 function scheduleRow({ on, off }) {
     const row = document.createElement('div');
     row.className = 'privacy-sched-window';
     row.innerHTML = `
-        <label>On <input class="privacy-sched-time" data-edge="on" type="time" /></label>
-        <label>Off <input class="privacy-sched-time" data-edge="off" type="time" /></label>
+        ${scheduleTimeField('on', 'On')}
+        ${scheduleTimeField('off', 'Off')}
         <button type="button" class="privacy-sched-btn privacy-sched-remove">Remove</button>
     `;
     row.querySelector('[data-edge="on"]').value = on;
     row.querySelector('[data-edge="off"]').value = off;
+    row.querySelectorAll('.privacy-sched-field').forEach((field) => {
+        attachTimePicker(field.querySelector('input'), field.querySelector('button'), row);
+    });
     return row;
 }
 
