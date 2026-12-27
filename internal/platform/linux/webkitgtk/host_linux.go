@@ -56,7 +56,11 @@ type Host struct {
 	OnNotificationClick func(browser.ProfileID)
 	// Label returns the account name shown in notifications. Optional.
 	Label func(browser.ProfileID) string
+	// OnWindowChange receives the size of the Wails window on its own
+	// goroutine whenever it may have changed. Set it before Attach.
+	OnWindowChange func(width, height int, maximised bool)
 
+	deliver        sync.Once
 	mu             sync.Mutex
 	sessions       map[browser.ProfileID]*Session
 	activeID       browser.ProfileID
@@ -84,12 +88,40 @@ func NewHost(title, startURL string) *Host {
 
 // Attach prepares the Wails window to hold sessions right of left. It fails while that window is not on screen yet and may be repeated.
 func (h *Host) Attach(left int) error {
+	h.deliver.Do(func() { go h.deliverWindowChanges() })
 	return onMain(func() error {
 		if C.wd_attach(C.int(left)) == 0 {
 			return errors.New("webkitgtk: the main window is not ready")
 		}
 		return nil
 	})
+}
+
+type windowSize struct {
+	width, height int
+	maximised     bool
+}
+
+// windowChanges holds only the newest size not yet delivered, so the GTK main
+// thread never waits for the receiver.
+var windowChanges = make(chan windowSize, 1)
+
+//export goWdWindowChanged
+func goWdWindowChanged(width, height, maximised C.int) {
+	select {
+	case <-windowChanges:
+	default:
+	}
+	// The GTK main thread is the only sender, so there is room now.
+	windowChanges <- windowSize{int(width), int(height), maximised != 0}
+}
+
+func (h *Host) deliverWindowChanges() {
+	for s := range windowChanges {
+		if h.OnWindowChange != nil {
+			h.OnWindowChange(s.width, s.height, s.maximised)
+		}
+	}
 }
 
 // Present raises the main window.

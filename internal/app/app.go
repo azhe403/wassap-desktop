@@ -660,8 +660,8 @@ func (a *App) SetDiskGuard(enabled bool) error {
 
 // noteWindowGeometry records the latest known window geometry and persists it
 // after a short quiet period, so dragging or resizing the window does not
-// hammer the config file. Called from the geometry polling loop
-// (windowgeom_windows.go) whenever the sampled geometry changes.
+// hammer the config file. Called whenever the geometry changes: by the polling
+// loop on Windows (windowgeom_windows.go) and by GTK signals on Linux.
 func (a *App) noteWindowGeometry(x, y, w, h int, maximised bool) {
 	a.mu.Lock()
 	a.geomPending = &config.WindowState{X: x, Y: y, Width: w, Height: h, Maximised: maximised}

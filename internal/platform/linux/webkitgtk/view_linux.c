@@ -42,6 +42,25 @@ static GtkWidget *find_named(GtkWidget *w, const char *name) {
     return found;
 }
 
+// Sizes that the window manager picked (tiled, full screen) or that are not on
+// screen are not the user's, so they are not reported.
+static void report_window(GtkWidget *top) {
+    GdkWindow *gdk = gtk_widget_get_window(top);
+    if (!gdk) return;
+    GdkWindowState state = gdk_window_get_state(gdk);
+    if (state & (GDK_WINDOW_STATE_WITHDRAWN | GDK_WINDOW_STATE_ICONIFIED | GDK_WINDOW_STATE_FULLSCREEN)) return;
+    int maximised = (state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+    if (!maximised && (state & GDK_WINDOW_STATE_TILED)) return;
+    int width = 0, height = 0;
+    gtk_window_get_size(GTK_WINDOW(top), &width, &height);
+    goWdWindowChanged(width, height, maximised);
+}
+
+static gboolean on_window_event(GtkWidget *top, GdkEvent *event, gpointer data) {
+    report_window(top);
+    return FALSE;
+}
+
 // Wails has no API for extra web views, so its own view is moved from the
 // "webview-box" container (window.go, NewWindow) into a GtkOverlay in the same
 // place. Sessions become overlay children, which GTK lays out on every resize.
@@ -69,6 +88,13 @@ int wd_attach(int left) {
     gtk_box_pack_start(GTK_BOX(box), overlay, TRUE, TRUE, 0);
     gtk_widget_show(overlay);
     gtk_widget_grab_focus(shell);
+
+    GtkWidget *top = gtk_widget_get_toplevel(overlay);
+    if (GTK_IS_WINDOW(top)) {
+        g_signal_connect(top, "configure-event", G_CALLBACK(on_window_event), NULL);
+        g_signal_connect(top, "window-state-event", G_CALLBACK(on_window_event), NULL);
+        report_window(top);
+    }
     return 1;
 }
 

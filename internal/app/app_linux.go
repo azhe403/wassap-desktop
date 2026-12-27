@@ -66,6 +66,10 @@ func (a *App) ensureMainWindow() {
 	if !ok || a.ctx == nil {
 		return // no Wails window, as in tests
 	}
+	// Wayland does not tell a window where it is, so only the size is kept.
+	h.OnWindowChange = func(width, height int, maximised bool) {
+		a.noteWindowGeometry(0, 0, width, height, maximised)
+	}
 	var err error
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
 		if err = h.Attach(sidebarWidthPx); err == nil {
