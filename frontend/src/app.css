@@ -734,7 +734,7 @@ html, body {
 #privacy-sched-windows {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: stretch;
     gap: 8px;
 }
 .privacy-sched-window {
@@ -745,6 +745,10 @@ html, body {
     gap: 8px 12px;
     color: var(--text-secondary);
     font-size: 13px;
+}
+.privacy-sched-window + .privacy-sched-window {
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
 }
 .privacy-sched-window label {
     display: inline-flex;
