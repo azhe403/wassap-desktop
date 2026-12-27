@@ -542,12 +542,16 @@ html, body {
 }
 
 .settings-select {
-    background-color: #111b21;
+    /* WebKitGTK paints its own native background over ours unless appearance is
+       reset, so the arrow is drawn here too. */
+    -webkit-appearance: none;
+    appearance: none;
+    background: #111b21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238696a0' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center;
     border: 1px solid var(--border-color);
     border-radius: 6px;
     color: var(--text-primary);
     font-size: 13px;
-    padding: 8px 10px;
+    padding: 8px 28px 8px 10px;
     cursor: pointer;
     outline: none;
 }

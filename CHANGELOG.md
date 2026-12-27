@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Settings dropdowns are readable on Linux instead of showing light text on a white background.
 - Avatar sync rejects WhatsApp's default silhouette (vendored `default-contact-refreshed` / `default-group-refreshed` selectors) so photoless accounts keep the app's initials.
 - Auto updater discards a staged build that was superseded while downloading and applies the findings of the final review.
 - Privacy blur broadcasts converge on the latest stored settings across sessions.
