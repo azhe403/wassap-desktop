@@ -53,6 +53,13 @@ Download the file for your platform from the [Releases](https://github.com/azhe4
 
   Later versions can be installed from **Settings → Software Update**, which keeps the permission. Keep the file in a folder you can write to, such as `~/.local/bin`.
 
+  On its first start the app adds itself to your application list, and updates that entry when you move the file. To remove it, delete the file and:
+
+  ```bash
+  rm ~/.local/share/applications/io.github.azhe403.WassapDesktop.desktop
+  rm ~/.local/share/icons/hicolor/512x512/apps/io.github.azhe403.WassapDesktop.png
+  ```
+
 ## Building and Running
 
 You need Go 1.26, Node.js 20 or newer, and the Wails CLI:

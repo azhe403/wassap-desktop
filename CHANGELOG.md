@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Linux sessions**: WhatsApp accounts now open on Linux in isolated WebKitGTK web views embedded in the main window, replacing the "platform not supported" stub.
+- **Linux launcher**: the app adds itself to the application list, so the desktop shows its icon.
 - **Linux updates**: the updater can now download, install and restart into new versions on Linux.
 - **Start at Login**: opt-in Settings toggle (`autoStartAtLogin` in `config.json`) that registers the app in the HKCU Run key, with a startup reconcile that restores a deleted entry, a dev-build guard, and a disabled control in development builds.
 - **Local webhook**: opt-in REST API (dedicated Settings → REST API section with a clickable console link and Copy button, persisted as `restApiEnabled`; off by default) with `POST http://127.0.0.1:<port>/send-message` (Chi, default port `17890` via `httpPort` in `config.json`) sends a text message through the already-open WhatsApp Web session (`EvalOne` + `send-result` page callback). `account`, `to` and `text` are all required; `GET /accounts` lists the account ids for the docs dropdown. `GET /health` is a health check; `GET /openapi.json` (also `/openapi.yaml`) serves the OpenAPI spec and the self-contained try-it console is served at `/`. The target account's session must be open; sends are serialized per account and confirmed by the page within ~10s.

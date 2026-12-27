@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"flag"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"wassap-desktop/internal/app"
@@ -24,6 +26,9 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed build/appicon.png
+var appIcon []byte
 
 // version and commit are stamped at build time via -ldflags "-X main.version=... -X main.commit=...".
 // A development build (no stamp) reports version "dev"; the auto updater never acts on it.
@@ -177,10 +182,16 @@ func main() {
 		WindowStartState: startState,
 		BackgroundColour: &options.RGBA{R: 11, G: 20, B: 26, A: 255},
 		AssetServer:      assetOpts,
-		OnStartup:        hooks.Startup,
-		OnDomReady:       hooks.DomReady,
-		OnBeforeClose:    hooks.BeforeClose,
-		OnShutdown:       hooks.Shutdown,
+		OnStartup: func(ctx context.Context) {
+			// A development build must not become the launcher's target.
+			if version != "dev" {
+				app.InstallLauncher(appIcon)
+			}
+			hooks.Startup(ctx)
+		},
+		OnDomReady:    hooks.DomReady,
+		OnBeforeClose: hooks.BeforeClose,
+		OnShutdown:    hooks.Shutdown,
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId:               "3f7f3db3-008c-4e3d-a134-0d66e741a2f1",
 			OnSecondInstanceLaunch: hooks.SecondInstance,
@@ -190,6 +201,12 @@ func main() {
 		},
 		Windows: &windows.Options{
 			WebviewUserDataPath: shellUserDataPath(dirs),
+		},
+		Linux: &linux.Options{
+			Icon:        appIcon, // X11 only; Wayland uses the launcher's icon
+			ProgramName: app.WindowAppID,
+			// Wails' default without these options, for wailsapp/wails#2977.
+			WebviewGpuPolicy: linux.WebviewGpuPolicyNever,
 		},
 	})
 
