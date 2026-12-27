@@ -43,7 +43,7 @@ type Prefs struct {
 
 // Checker performs throttled update checks against GitHub releases.
 // The offer gate is ahead-only: a release counts as new only when the ref it
-// lives on (tag for stable, main for nightly) contains commits the running
+// lives on (its tag, on both channels) contains commits the running
 // build does not. It never suggests a downgrade.
 type Checker struct {
 	client    *Client
@@ -292,7 +292,9 @@ func (c *Checker) checkNightly(ctx context.Context, p Prefs, cached UpdateCheckC
 	if rel == nil {
 		return Status{}, nil, errors.New("updater: nightly release not found")
 	}
-	ahead, err := c.client.AheadBy(ctx, c.commit, "main")
+	// Compare with the tag, which CI moves to each published build. main can
+	// already be ahead of it while the next build is still running.
+	ahead, err := c.client.AheadBy(ctx, c.commit, rel.TagName)
 	if err != nil {
 		return Status{}, nil, err
 	}

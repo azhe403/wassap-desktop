@@ -24,7 +24,7 @@ func TestStableCheckCarriesPublishTime(t *testing.T) {
 }
 
 func TestNightlyCheckCarriesPublishTime(t *testing.T) {
-	f := &fakeGitHub{nightlyJSON: nightlyRel, compareAheadByOf: map[string]int{"main": 3}}
+	f := &fakeGitHub{nightlyJSON: nightlyRel, compareAheadByOf: map[string]int{"nightly": 3}}
 	c, _, _ := newChecker(t, f, "0.0.0-nightly.old", "oldcommit", time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC))
 
 	st, err := c.Check(context.Background(), Prefs{Channel: "nightly"}, false)

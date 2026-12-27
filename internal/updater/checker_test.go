@@ -137,7 +137,7 @@ func TestStableNotAheadKeepsQuiet(t *testing.T) {
 
 func TestNightlyChannelAheadOffers(t *testing.T) {
 	now := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
-	f := &fakeGitHub{stableJSON: stableRel, nightlyJSON: nightlyRel, compareAheadByOf: map[string]int{"main": 3}}
+	f := &fakeGitHub{stableJSON: stableRel, nightlyJSON: nightlyRel, compareAheadByOf: map[string]int{"nightly": 3}}
 	c, _, _ := newChecker(t, f, "0.0.0-nightly.old1234", "old1234", now)
 
 	st, err := c.Check(context.Background(), Prefs{AutoUpdate: false, Channel: "nightly"}, false)
@@ -154,7 +154,7 @@ func TestNightlyChannelAheadOffers(t *testing.T) {
 
 func TestNightlyChannelNotAheadKeepsQuiet(t *testing.T) {
 	now := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
-	f := &fakeGitHub{stableJSON: stableRel, nightlyJSON: nightlyRel, compareAheadByOf: map[string]int{"main": 0}}
+	f := &fakeGitHub{stableJSON: stableRel, nightlyJSON: nightlyRel, compareAheadByOf: map[string]int{"nightly": 0, "main": 1}}
 	c, _, _ := newChecker(t, f, "0.0.0-nightly.def5678", "def5678", now)
 
 	st, err := c.Check(context.Background(), Prefs{AutoUpdate: false, Channel: "nightly"}, false)
