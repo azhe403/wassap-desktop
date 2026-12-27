@@ -64,27 +64,29 @@ func main() {
 	if len(os.Args) == 3 && os.Args[1] == "--relaunch-after-update" {
 		if pid, convErr := strconv.Atoi(os.Args[2]); convErr == nil {
 			if waitErr := app.WaitForPID(pid); waitErr == nil {
-				if exe, exeErr := os.Executable(); exeErr == nil {
-					// Crash/power-loss between the apply renames leaves the exe
-					// missing. The relauncher is the one process alive in that
-					// window; restore the .old-* sibling before starting.
-					if _, statErr := os.Stat(exe); os.IsNotExist(statErr) {
-						restored, restoreErr := updater.RestoreExe(exe)
-						switch {
-						case restoreErr != nil:
-							log.Printf("relaunch: restore of missing exe failed: %v", restoreErr)
-							os.Exit(1)
-						case !restored:
-							log.Printf("relaunch: exe %s is missing and no .old-* sibling exists to restore", exe)
-							os.Exit(1)
-						default:
-							log.Printf("relaunch: restored missing exe from .old-* before launch")
-						}
-					}
-					if startErr := exec.Command(exe).Start(); startErr != nil {
-						log.Printf("relaunch: cannot start %s: %v", exe, startErr)
+				// Not os.Executable: on Linux it follows the file, which the
+				// updater renames to .old-* while this process starts up.
+				// The updater passes the executable's full path as argument 0.
+				exe := os.Args[0]
+				// Crash/power-loss between the apply renames leaves the exe
+				// missing. The relauncher is the one process alive in that
+				// window; restore the .old-* sibling before starting.
+				if _, statErr := os.Stat(exe); os.IsNotExist(statErr) {
+					restored, restoreErr := updater.RestoreExe(exe)
+					switch {
+					case restoreErr != nil:
+						log.Printf("relaunch: restore of missing exe failed: %v", restoreErr)
 						os.Exit(1)
+					case !restored:
+						log.Printf("relaunch: exe %s is missing and no .old-* sibling exists to restore", exe)
+						os.Exit(1)
+					default:
+						log.Printf("relaunch: restored missing exe from .old-* before launch")
 					}
+				}
+				if startErr := exec.Command(exe).Start(); startErr != nil {
+					log.Printf("relaunch: cannot start %s: %v", exe, startErr)
+					os.Exit(1)
 				}
 			} else {
 				log.Printf("relaunch: %v", waitErr)

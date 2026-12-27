@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -66,6 +67,30 @@ func TestCopyStagedAndSwapHappyPath(t *testing.T) {
 	}
 	if string(oldBytes) != "old-binary-bytes" {
 		t.Errorf("old file content = %q, want the original binary", oldBytes)
+	}
+}
+
+func TestCopyStagedKeepsExecutablePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no executable bit")
+	}
+	dir := t.TempDir()
+	exe := writeFile(t, dir, "target", "old-binary-bytes")
+	if err := os.Chmod(exe, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	staged := writeFile(t, dir, "staged", "new-binary-bytes")
+
+	newPath, err := CopyStaged(staged, exe, sha256HexOf(t, []byte("new-binary-bytes")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(newPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o755 {
+		t.Errorf("new binary mode = %o, want 755", got)
 	}
 }
 

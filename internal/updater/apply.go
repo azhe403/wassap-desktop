@@ -9,7 +9,8 @@ import (
 )
 
 // CopyStaged copies the staged update next to the running executable as
-// <exeBase>.new-<pid> and re-verifies its digest. Copying next to the exe
+// <exeBase>.new-<pid>, re-verifies its digest and gives it the executable's
+// permissions, without which Linux could not start it. Copying next to the exe
 // guarantees a same-volume rename for the swap. On any failure the partial
 // copy is removed and the original exe is never touched.
 func CopyStaged(stagedPath, exePath, wantSHA256 string) (string, error) {
@@ -24,6 +25,14 @@ func CopyStaged(stagedPath, exePath, wantSHA256 string) (string, error) {
 	if err := VerifyFileSHA256(newPath, wantSHA256); err != nil {
 		_ = os.Remove(newPath)
 		return "", err
+	}
+	info, err := os.Stat(exePath)
+	if err == nil {
+		err = os.Chmod(newPath, info.Mode().Perm())
+	}
+	if err != nil {
+		_ = os.Remove(newPath)
+		return "", fmt.Errorf("updater: cannot copy permissions from %s: %w", exePath, err)
 	}
 	return newPath, nil
 }

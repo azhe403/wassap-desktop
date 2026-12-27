@@ -51,7 +51,7 @@ Download the file for your platform from the [Releases](https://github.com/azhe4
   ./wassap-desktop-linux-amd64
   ```
 
-  Repeat the `chmod` for every new version you download: there is no auto-update on Linux yet.
+  Later versions can be installed from **Settings → Software Update**, which keeps the permission. Keep the file in a folder you can write to, such as `~/.local/bin`.
 
 ## Building and Running
 
@@ -98,7 +98,7 @@ Wassap Desktop can check the [GitHub Releases](https://github.com/azhe403/wassap
 - **Auto-update is OFF by default.** Nothing is downloaded unless you turn it on in **Settings → Software Update** when you want it.
 - **Channels:** `Stable` (default) follows tagged releases (`v*`); `Nightly` follows `main` and may break things. Switching channels never downgrades the app — an update is offered only when the channel's build contains commits your running build does not.
 - **Applying an update:** when a newer build is found, enable **Auto-update** (or click **Update**), then click **Restart to update** when it has downloaded. The app swaps the binary and relaunches itself. Until you click, nothing changes.
-- **Windows only.** Linux/macOS report "not supported" for now.
+- **Windows and Linux (amd64) only.** On macOS, download new versions by hand. On Linux, builds older than this feature need one last manual download.
 - **Versions ≤ v0.1.0 have no updater** and don't know about this feature; their first update is a manual download from the Releases page. Every release after that can update itself.
 - Development builds (no version stamp) disable the updater entirely.
 - **Version and build date:** Settings → Software Update shows the installed and available version with their build/publish dates side by side when an update exists; the About row shows the installed build date. Dates are UTC.
@@ -162,6 +162,6 @@ macOS builds are published, but they cannot open WhatsApp sessions yet.
 | Start at Login | Yes | No |
 | Smart RAM Saver, Disk Guard, memory statistics | Yes | No |
 | Saved window size and position | Yes | No |
-| Auto-update | Yes | No |
+| Auto-update | Yes | Yes (amd64) |
 
 On Linux, the Settings page still shows switches for some unavailable features; they have no effect.

@@ -10,7 +10,7 @@ func TestAssetName(t *testing.T) {
 	}{
 		{"windows", "amd64", "wassap-desktop-windows-amd64.exe", true},
 		{"windows", "arm64", "wassap-desktop-windows-arm64.exe", true},
-		{"linux", "amd64", "", false},
+		{"linux", "amd64", "wassap-desktop-linux-amd64", true},
 		{"linux", "arm64", "", false},
 		{"darwin", "amd64", "", false},
 		{"darwin", "universal", "", false},
