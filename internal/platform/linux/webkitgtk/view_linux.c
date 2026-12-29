@@ -1,4 +1,7 @@
 #include <gtk/gtk.h>
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 #include <webkit2/webkit2.h>
 #include <string.h>
 
@@ -98,10 +101,16 @@ int wd_attach(int left) {
     return 1;
 }
 
-void wd_present(void) {
+void wd_present(const char *token) {
     if (!overlay) return;
     GtkWidget *top = gtk_widget_get_toplevel(overlay);
-    if (GTK_IS_WINDOW(top)) gtk_window_present(GTK_WINDOW(top));
+    if (!GTK_IS_WINDOW(top)) return;
+#ifdef GDK_WINDOWING_WAYLAND
+    GdkDisplay *display = gtk_widget_get_display(top);
+    if (token[0] && GDK_IS_WAYLAND_DISPLAY(display))
+        gdk_wayland_display_set_startup_notification_id(display, token);
+#endif
+    gtk_window_present(GTK_WINDOW(top));
 }
 
 static gboolean same_origin(wd_view *v) {

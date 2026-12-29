@@ -188,6 +188,7 @@ func main() {
 				app.InstallLauncher(appIcon)
 			}
 			hooks.Startup(ctx)
+			app.StartTray(shell, appIcon)
 		},
 		OnDomReady:    hooks.DomReady,
 		OnBeforeClose: hooks.BeforeClose,

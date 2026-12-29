@@ -32,3 +32,6 @@ func newTrayBackend(a *App) trayBackend {
 		Quit: a.quitApp,
 	})
 }
+
+// StartTray does nothing: the Windows icon is created once the window exists.
+func StartTray(*App, []byte) {}

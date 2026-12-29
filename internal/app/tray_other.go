@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package app
 
@@ -15,3 +15,6 @@ func (noopTray) Ready() bool { return false }
 
 // newTrayBackend returns the no-op tray backend.
 func newTrayBackend(a *App) trayBackend { return noopTray{} }
+
+// StartTray does nothing without a tray implementation.
+func StartTray(*App, []byte) {}

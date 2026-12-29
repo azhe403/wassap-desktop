@@ -41,6 +41,7 @@ what exists today.
 | `internal/account` | `Account` model, ULID generation, name validation, `AccountService` |
 | `internal/storage` | `JSONAccountRepository` — atomic, concurrent-safe JSON persistence |
 | `internal/browser` | Platform-independent `ProfileManager` (create/open/close/delete, locks, crash recovery) |
+| `internal/platform/linux` | WebKitGTK host + file lock + launcher + system tray (`tray/`) |
 | `internal/platform/windows` | WebView2 host + Win32 locks + storage inspector + system tray (`tray/`) |
 | `internal/config` | Atomic JSON app configuration store (`config.json`) |
 | `internal/diskguard` | Frees regenerable WebView2/app caches when the app volume is ≥90% full (best-effort, hourly) |
@@ -85,6 +86,8 @@ Geometry changes are observed by polling `GetWindowRect`/`IsZoomed` every 250 ms
 ## System Tray & Close-to-Tray
 
 The app registers a Windows system tray icon (`internal/platform/windows/tray`) on a dedicated hidden top-level window with its own locked thread (a top-level window receives `TaskbarCreated` broadcasts; a message-only window does not). The icon survives Explorer restarts: on `TaskbarCreated` the shell dropped the old icon, and the tray re-registers it. A single-instance lock (`options.SingleInstanceLock`, UUID `3f7f3db3-008c-4e3d-a134-0d66e741a2f1`) guarantees exactly one running instance; a second launch foregrounds the first (`OnSecondInstanceLaunch` → `App.showFromBackground`).
+
+On Linux, `internal/platform/linux/tray` publishes a StatusNotifierItem over D-Bus (`fyne.io/systray`). `Ready()` asks the desktop on every close whether a tray host is registered, so without one the window closes normally.
 
 When close-to-tray is enabled in Settings, closing the window hides it instead of exiting - but only if the tray icon is actually registered (`tray.Ready()`); otherwise the window closes normally so the app can never be left hidden with no way to quit.
 

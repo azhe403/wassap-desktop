@@ -121,9 +121,9 @@ type App struct {
 	lastStatus updater.Status
 }
 
-// trayBackend is the platform tray implementation. On Windows it is a real
-// system-tray controller (internal/platform/windows/tray); on other platforms
-// it is a no-op. The tray owns a hidden top-level window.
+// trayBackend is the platform tray implementation. Windows and Linux have a
+// real icon (internal/platform/{windows,linux}/tray); on other platforms it is
+// a no-op.
 type trayBackend interface {
 	// Setup creates the tray icon on its dedicated hidden top-level window.
 	Setup(hwnd uintptr)

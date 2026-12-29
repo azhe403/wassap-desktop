@@ -124,8 +124,16 @@ func (h *Host) deliverWindowChanges() {
 	}
 }
 
-// Present raises the main window.
-func (h *Host) Present() { _ = onMain(func() error { C.wd_present(); return nil }) }
+// Present raises the main window. Wayland only allows that with the XDG
+// activation token of a user action; pass "" when there is none.
+func (h *Host) Present(token string) {
+	_ = onMain(func() error {
+		c := C.CString(token)
+		defer C.free(unsafe.Pointer(c))
+		C.wd_present(c)
+		return nil
+	})
+}
 
 // OpenProfile implements browser.Opener.
 func (h *Host) OpenProfile(id browser.ProfileID, probe browser.Probe) (browser.Session, error) {

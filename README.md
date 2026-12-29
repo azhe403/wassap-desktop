@@ -165,10 +165,10 @@ macOS builds are published, but they cannot open WhatsApp sessions yet.
 | Sessions, account switching, profile isolation | Yes | Yes |
 | Privacy blur, avatar sync, notifications, REST API | Yes | Yes (new, lightly tested) |
 | REST API console | App window | Default browser |
-| Tray icon (Close to Tray) | Yes | No |
+| Tray icon (Close to Tray) | Yes | Yes, where the desktop shows tray icons |
 | Start at Login | Yes | No |
 | Smart RAM Saver, Disk Guard, memory statistics | Yes | No |
-| Saved window size and position | Yes | No |
+| Saved window size and position | Yes | Size only (Wayland sets the position) |
 | Auto-update | Yes | Yes (amd64) |
 
 On Linux, the Settings page still shows switches for some unavailable features; they have no effect.

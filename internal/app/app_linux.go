@@ -86,9 +86,13 @@ func (a *App) wirePlatformNotifications() {
 	}
 }
 
-func (a *App) platformBringToFront() {
+func (a *App) platformBringToFront() { a.raiseWindow("") }
+
+// raiseWindow brings the window to the front, using the activation token of the
+// click that asked for it when there is one.
+func (a *App) raiseWindow(token string) {
 	if h, ok := a.host.(*webkitgtk.Host); ok {
-		h.Present()
+		h.Present(token)
 	}
 }
 

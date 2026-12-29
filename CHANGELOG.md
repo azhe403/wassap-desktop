@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Linux sessions**: WhatsApp accounts now open on Linux in isolated WebKitGTK web views embedded in the main window, replacing the "platform not supported" stub.
+- **Linux tray icon**: Close to Tray now works on Linux, with Open, Settings and Quit in the tray menu.
 - **Linux window size**: the window reopens at the size it was closed with, including maximised. Wayland does not let apps keep their position.
 - **Linux launcher**: the app adds itself to the application list, so the desktop shows its icon.
 - **Linux updates**: the updater can now download, install and restart into new versions on Linux.
